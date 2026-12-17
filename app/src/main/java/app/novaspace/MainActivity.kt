@@ -91,6 +91,7 @@ class MainActivity : AppCompatActivity() {
         pauseButton = findViewById(R.id.pause)
         speedButton = findViewById(R.id.speed)
         autopilotButton = findViewById(R.id.autopilot)
+        autopilotButton.text = autopilotLabel()
 
         throttleBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
@@ -117,7 +118,7 @@ class MainActivity : AppCompatActivity() {
             val t = engine.telemetry()
             if (t.autopilotEnabled) {
                 engine.disableAutopilot()
-                autopilotButton.text = "AUTOPILOT 10 KM"
+                autopilotButton.text = autopilotLabel()
             } else if (engine.enableAutopilot(engine.config.defaultAutopilotTargetAltitudeMeters)) {
                 autopilotButton.text = "AUTOPILOT ON"
             }
@@ -143,7 +144,7 @@ class MainActivity : AppCompatActivity() {
             throttleBar.progress = 0
             pauseButton.text = "PAUSE"
             speedButton.text = "SPEED 1×"
-            autopilotButton.text = "AUTOPILOT 10 KM"
+            autopilotButton.text = autopilotLabel()
             render(engine.telemetry())
             startFrameLoop()
         }
@@ -204,6 +205,12 @@ class MainActivity : AppCompatActivity() {
             autopilotButton.text = if (t.state == FlightState.CRASHED) "CRASHED" else "LANDED"
         }
     }
+
+    private fun autopilotLabel(): String = String.format(
+        Locale.US,
+        "AUTOPILOT %.0f KM",
+        engine.config.defaultAutopilotTargetAltitudeMeters / 1000.0
+    )
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 }
