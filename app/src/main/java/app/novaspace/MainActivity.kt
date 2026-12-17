@@ -15,6 +15,7 @@ import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.FileProvider
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
@@ -49,6 +50,7 @@ class MainActivity : AppCompatActivity() {
         applyMode(prefs.getBoolean("grid", false))
 
         findViewById<View>(R.id.btnAdd).setOnClickListener { pick.launch(Intent(this, PickAppActivity::class.java)) }
+        findViewById<View>(R.id.btnShareCrash).setOnClickListener { shareLatestCrashReport() }
         findViewById<View>(R.id.btnMenu).setOnClickListener { showMenu(it) }
         handleIntent(intent)
     }
@@ -120,6 +122,29 @@ class MainActivity : AppCompatActivity() {
             .setIcon(IconCompat.createWithBitmap(a.icon.toBitmap(128, 128)))
             .setIntent(i).build()
         ShortcutManagerCompat.requestPinShortcut(this, s, null)
+    }
+
+    private fun shareLatestCrashReport() {
+        val report = NovaCrashHandler.latestReport(this)
+        if (report == null) {
+            Toast.makeText(this, R.string.no_crash_report, Toast.LENGTH_SHORT).show()
+            Log.i("NOVA", "Share crash report requested; no report exists")
+            return
+        }
+        try {
+            val uri = FileProvider.getUriForFile(this, "$"+"packageName.fileprovider", report)
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_SUBJECT, getString(R.string.crash_report_subject))
+                putExtra(Intent.EXTRA_STREAM, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            Log.i("NOVA", "Sharing crash report file=" + report.name)
+            startActivity(Intent.createChooser(send, getString(R.string.share_crash_report)))
+        } catch (e: Exception) {
+            Log.e("NOVA", "Unable to share crash report", e)
+            Toast.makeText(this, R.string.share_crash_failed, Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun showMenu(anchor: View) {
