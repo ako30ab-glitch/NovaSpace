@@ -46,7 +46,7 @@ class SimulationEngine(val config: SimulationConfig = SimulationConfig()) {
     private var throttle = 0.0
     private var engineRunning = false
     private var autopilot = false
-    private var targetAltitude = 10_000.0
+    private var targetAltitude = config.defaultAutopilotTargetAltitudeMeters
     private var paused = false
     private var timeScale = 1.0
     private var state = FlightState.PRE_LAUNCH
@@ -100,7 +100,7 @@ class SimulationEngine(val config: SimulationConfig = SimulationConfig()) {
     @Synchronized fun setPaused(value: Boolean) { paused = value }
 
     @Synchronized fun setTimeScale(value: Double) {
-        timeScale = value.coerceIn(0.25, 8.0)
+        timeScale = value.coerceIn(config.minimumTimeScale, config.maximumTimeScale)
     }
 
     @Synchronized fun reset() {
