@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Nova Space</string>
-    <string name="tagline">شبیه‌ساز پرواز عمودی</string>
+    <string name="tagline">VIRTUAL SPACE  •  ANDROID</string>
     <string name="add_app">افزودن برنامه</string>
     <string name="empty">هنوز برنامه‌ای اضافه نشده.\nروی «افزودن برنامه» بزن.</string>
     <string name="launch">اجرا</string>
