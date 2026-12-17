@@ -53,6 +53,11 @@ class MainActivity : AppCompatActivity() {
                 render(telemetry)
                 lastRenderNanos = frameTimeNanos
             }
+            if (telemetry.paused || telemetry.state == FlightState.CRASHED || telemetry.state == FlightState.LANDED) {
+                frameRunning = false
+                lastFrameNanos = 0L
+                return
+            }
             Choreographer.getInstance().postFrameCallback(this)
         }
     }
@@ -122,6 +127,7 @@ class MainActivity : AppCompatActivity() {
             userPaused = !userPaused
             engine.setPaused(userPaused)
             pauseButton.text = if (userPaused) "RESUME" else "PAUSE"
+            if (!userPaused) startFrameLoop()
             render(engine.telemetry())
         }
         speedButton.setOnClickListener {
@@ -139,6 +145,7 @@ class MainActivity : AppCompatActivity() {
             speedButton.text = "SPEED 1×"
             autopilotButton.text = "AUTOPILOT 10 KM"
             render(engine.telemetry())
+            startFrameLoop()
         }
         render(engine.telemetry())
     }
