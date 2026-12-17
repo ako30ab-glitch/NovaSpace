@@ -28,6 +28,9 @@ data class SimulationConfig(
     val safeLandingSpeedMps: Double = 3.0,
     val autopilotKp: Double = 0.08,
     val autopilotKd: Double = 0.18,
+    val defaultAutopilotTargetAltitudeMeters: Double = 10_000.0,
+    val minimumTimeScale: Double = 0.25,
+    val maximumTimeScale: Double = 8.0,
     val stages: List<StageConfig> = listOf(
         StageConfig(8_000.0, 72_000.0, 1_850_000.0, 300.0, 0.42, 10.0),
         StageConfig(2_000.0, 18_000.0, 420_000.0, 340.0, 0.38, 5.0)
@@ -39,6 +42,8 @@ data class SimulationConfig(
         require(maxSubStepsPerFrame > 0)
         require(earthRadiusMeters > 0.0 && seaLevelGravity > 0.0)
         require(seaLevelAirDensityKgM3 >= 0.0 && atmosphereScaleHeightMeters > 0.0)
+        require(defaultAutopilotTargetAltitudeMeters >= 0.0)
+        require(minimumTimeScale > 0.0 && maximumTimeScale >= minimumTimeScale)
         require(stages.isNotEmpty())
     }
 }
