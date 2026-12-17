@@ -55,6 +55,7 @@ class SimulationEngine(val config: SimulationConfig = SimulationConfig()) {
     private var lastGravity = config.seaLevelGravity
 
     @Synchronized fun setThrottle(value: Double) {
+        if (state == FlightState.CRASHED || state == FlightState.LANDED) return
         throttle = value.coerceIn(0.0, 1.0)
         if (throttle == 0.0 && !autopilot) shutdown()
     }
@@ -79,6 +80,7 @@ class SimulationEngine(val config: SimulationConfig = SimulationConfig()) {
 
     /** Separates the spent/current stage and discards its dry mass. */
     @Synchronized fun stage(): Boolean {
+        if (state == FlightState.CRASHED || state == FlightState.LANDED) return false
         if (stageIndex >= config.stages.size - 1) return false
         stageIndex++
         engineRunning = false
