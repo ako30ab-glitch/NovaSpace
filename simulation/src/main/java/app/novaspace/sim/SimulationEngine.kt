@@ -10,7 +10,7 @@ import kotlin.math.sqrt
  * Deterministic one-dimensional vertical-flight simulator.
  *
  * Physics uses SI units. The host UI may render at 60/90/120 Hz; simulation
- * advances only in fixed-size steps and interpolates snapshots for display.
+ * advances only in fixed-size steps; the renderer follows display vsync.
  */
 enum class FlightState {
     PRE_LAUNCH, IGNITION, ASCENT, COAST, DESCENT, LANDING, LANDED, CRASHED, RESET
@@ -196,7 +196,7 @@ class SimulationEngine(val config: SimulationConfig = SimulationConfig()) {
             state = when {
                 altitude <= config.landingDetectionAltitudeMeters && velocity < 0.0 -> FlightState.LANDING
                 velocity < 0.0 -> FlightState.DESCENT
-                engineRunning && thrust > 0.0 -> if (state == FlightState.IGNITION) FlightState.ASCENT else FlightState.ASCENT
+                engineRunning && thrust > 0.0 -> FlightState.ASCENT
                 velocity > 0.0 -> FlightState.COAST
                 else -> state
             }
