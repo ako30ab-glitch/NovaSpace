@@ -19,4 +19,8 @@
     <string name="menu_list">List view</string>
     <string name="shortcut">Add shortcut to home screen</string>
     <string name="shortcut_unsupported">Your launcher does not support shortcuts.</string>
+    <string name="share_crash_report">SHARE CRASH REPORT</string>
+    <string name="no_crash_report">No crash report has been saved yet.</string>
+    <string name="crash_report_subject">Nova Space crash report</string>
+    <string name="share_crash_failed">Could not share the crash report.</string>
 </resources>
