@@ -23,13 +23,14 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Verify pinned VirtualApp source
+      - name: Verify pinned VirtualApp source and license
         shell: bash
         run: |
           set -euo pipefail
           test -f third_party/VirtualApp/LICENSE
           git -C third_party/VirtualApp rev-parse HEAD | grep -Fx 'b3c634ad7941765df3da84a207aca94b7861afae'
           grep -q 'Apache License' third_party/VirtualApp/LICENSE
+          test -f third_party/VirtualApp/lib/src/main/java/com/lody/virtual/client/core/VirtualCore.java
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
@@ -37,17 +38,23 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Set up Android SDK and pinned NDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install VirtualApp native build toolchain
+        run: sdkmanager "ndk;21.4.7075529" "build-tools;30.0.0"
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
 
-      - name: Build Nova Space debug APK
-        run: gradle assembleDebug
+      - name: Build Nova Space with VirtualApp engine
+        run: gradle :app:assembleDebug
 
-      - name: Upload debug APK
+      - name: Upload virtual-engine debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: NovaSpace-stage1-debug
+          name: NovaSpace-virtual-engine-debug
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error

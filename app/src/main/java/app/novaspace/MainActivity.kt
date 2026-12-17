@@ -40,7 +40,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
         store = AppStore(this)
-        engine = StubEngine(this)
+        engine = RealVirtualEngine(this)
         prefs = getSharedPreferences("ui", MODE_PRIVATE)
         empty = findViewById(R.id.empty)
         adapter = ClonedAdapter(getString(engine.badge), ::launchApp, ::confirmRemove, ::showOptions)
@@ -93,7 +93,15 @@ class MainActivity : AppCompatActivity() {
 
     private fun launchApp(a: AppInfo) = launchApp(a.pkg)
     private fun launchApp(pkg: String) {
-        if (!engine.launch(pkg)) Toast.makeText(this, R.string.launch_failed, Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, R.string.virtual_install_starting, Toast.LENGTH_SHORT).show()
+        io.execute {
+            val ok = engine.launch(pkg)
+            runOnUiThread {
+                if (!isFinishing) {
+                    if (!ok) Toast.makeText(this, R.string.launch_failed, Toast.LENGTH_LONG).show()
+                }
+            }
+        }
     }
 
     private fun confirmRemove(a: AppInfo) {

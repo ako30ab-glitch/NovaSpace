@@ -1,26 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Nova Space</string>
-    <string name="tagline">VIRTUAL SPACE  •  ANDROID</string>
-    <string name="add_app">ADD APP</string>
-    <string name="empty">No apps yet.\nTap ADD APP to bring one in.</string>
-    <string name="launch">LAUNCH</string>
-    <string name="remove">REMOVE</string>
-    <string name="cancel">Cancel</string>
     <string name="badge_linked">Linked</string>
-    <string name="pick_title">Choose an app</string>
-    <string name="search_hint">Search apps</string>
-    <string name="menu_clear">Remove all</string>
-    <string name="menu_about">About</string>
-    <string name="confirm_remove">Remove %1$s from Nova Space?</string>
-    <string name="launch_failed">Could not open this app.</string>
-    <string name="about_text">Nova Space keeps your chosen apps in one tidy place. No cheats, no hidden code.</string>
-    <string name="menu_grid">Grid view</string>
-    <string name="menu_list">List view</string>
-    <string name="shortcut">Add shortcut to home screen</string>
-    <string name="shortcut_unsupported">Your launcher does not support shortcuts.</string>
-    <string name="share_crash_report">SHARE CRASH REPORT</string>
-    <string name="no_crash_report">No crash report has been saved yet.</string>
-    <string name="crash_report_subject">Nova Space crash report</string>
-    <string name="share_crash_failed">Could not share the crash report.</string>
+    <string name="badge_virtual">Virtual</string>
+    <string name="virtual_install_starting">Installing and starting in virtual space…</string>
 </resources>
