@@ -38,18 +38,16 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Install Android SDK and pinned NDK
+      - name: Set up Android SDK command-line tools
+        uses: android-actions/setup-android@v4
+        with:
+          packages: ''
+
+      - name: Install Android platform and pinned NDK
         shell: bash
         run: |
           set -euo pipefail
-          SDK_ROOT="\${ANDROID_HOME:-\${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-          test -d "$SDK_ROOT/cmdline-tools"
-          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort | tail -n 1)"
-          test -x "$SDKMANAGER"
-          set +o pipefail
-          yes 2>/dev/null | "$SDKMANAGER" --licenses
-          set -o pipefail
-          "$SDKMANAGER" --install "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;21.4.7075529"
+          sdkmanager --install "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;21.4.7075529"
 
       - name: Configure legacy VirtualApp library for AGP 8 and AIDL
         shell: bash
