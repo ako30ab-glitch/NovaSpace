@@ -9,9 +9,6 @@ plugins {
 val prepareVirtualAppSource by tasks.registering {
     doLast {
         val patches = mapOf(
-            "third_party/VirtualApp/lib/build.gradle" to listOf(
-                "android {\n" to "android {\n    namespace 'com.lody.virtual'\n"
-            ),
             "third_party/VirtualApp/lib/src/main/java/com/lody/virtual/client/VClientImpl.java" to listOf(
                 "mirror.android.os.Build.SERIAL.set(deviceInfo.serial);" to "// NOVA: device identity override disabled."
             ),
