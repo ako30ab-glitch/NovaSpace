@@ -1,0 +1,22 @@
+Nova Space integration notes (2026-12-17)
+
+1) Native library
+- Packaged at app/src/main/jniLibs/arm64-v8a/libvanta_string_vault.so
+- ELF architecture: AArch64 (arm64-v8a), Android API 24+.
+- The supplied file was named libbangjonoob.so, but its ELF SONAME is
+  libvanta_string_vault.so; the packaged filename follows the SONAME.
+- The exported JNI symbol references Java_com_vanta_security_JniStringFogImpl_decryptNative.
+  Nova Space currently has no matching Java/Kotlin wrapper or call site, so this
+  packages the native library but does not activate its decrypt functionality.
+
+2) Supplied AndroidManifest.xml
+- Preserved unchanged under reference/AndroidManifest-vanta.binary.xml.
+- It is Android compiled binary XML, not editable source XML.
+- It contains Vanta-specific components/identifiers and a broad set of sensitive
+  permissions (including SMS, contacts, call logs, package installation, and
+  all-files access). It must not replace Nova Space's manifest wholesale.
+- Nova Space's existing source manifest remains active. A selective, decoded
+  merge requires the originating app's intended components/permissions and
+  compatibility review; blindly merging would be unsafe and likely break builds.
+
+3) No application source files or existing Nova Space behavior were removed.
