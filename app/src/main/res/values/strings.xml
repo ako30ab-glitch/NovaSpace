@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Nova Space</string>
-    <string name="tagline">VERTICAL FLIGHT SIMULATOR</string>
+    <string name="tagline">VIRTUAL SPACE  •  ANDROID</string>
     <string name="add_app">ADD APP</string>
     <string name="empty">No apps yet.\nTap ADD APP to bring one in.</string>
     <string name="launch">LAUNCH</string>
