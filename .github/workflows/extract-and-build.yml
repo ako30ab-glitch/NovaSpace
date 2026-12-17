@@ -2,7 +2,7 @@ name: Extract NovaSpace source and build APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, stage1/virtualapp-integration]
   workflow_dispatch:
 
 permissions:
