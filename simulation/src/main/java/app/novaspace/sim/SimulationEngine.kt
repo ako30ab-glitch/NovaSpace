@@ -12,49 +12,6 @@ import kotlin.math.sqrt
  * Physics uses SI units. The host UI may render at 60/90/120 Hz; simulation
  * advances only in fixed-size steps and interpolates snapshots for display.
  */
-data class StageConfig(
-    val dryMassKg: Double,
-    val fuelMassKg: Double,
-    val maxThrustN: Double,
-    val specificImpulseSeconds: Double,
-    val dragCoefficient: Double,
-    val referenceAreaM2: Double
-) {
-    init {
-        require(dryMassKg > 0.0 && fuelMassKg >= 0.0)
-        require(maxThrustN > 0.0 && specificImpulseSeconds > 0.0)
-        require(dragCoefficient >= 0.0 && referenceAreaM2 > 0.0)
-    }
-}
-
-/** Single source of truth for vehicle, atmosphere, world and solver parameters. */
-data class SimulationConfig(
-    val fixedStepSeconds: Double = 1.0 / 120.0,
-    val maxFrameDeltaSeconds: Double = 0.25,
-    val maxSubStepsPerFrame: Int = 32,
-    val earthRadiusMeters: Double = 6_371_000.0,
-    val seaLevelGravity: Double = 9.80665,
-    val seaLevelAirDensityKgM3: Double = 1.225,
-    val atmosphereScaleHeightMeters: Double = 8_500.0,
-    val landingDetectionAltitudeMeters: Double = 100.0,
-    val safeLandingSpeedMps: Double = 3.0,
-    val autopilotKp: Double = 0.08,
-    val autopilotKd: Double = 0.18,
-    val stages: List<StageConfig> = listOf(
-        StageConfig(8_000.0, 72_000.0, 1_850_000.0, 300.0, 0.42, 10.0),
-        StageConfig(2_000.0, 18_000.0, 420_000.0, 340.0, 0.38, 5.0)
-    )
-) {
-    init {
-        require(fixedStepSeconds > 0.0)
-        require(maxFrameDeltaSeconds >= fixedStepSeconds)
-        require(maxSubStepsPerFrame > 0)
-        require(earthRadiusMeters > 0.0 && seaLevelGravity > 0.0)
-        require(seaLevelAirDensityKgM3 >= 0.0 && atmosphereScaleHeightMeters > 0.0)
-        require(stages.isNotEmpty())
-    }
-}
-
 enum class FlightState {
     PRE_LAUNCH, IGNITION, ASCENT, COAST, DESCENT, LANDING, LANDED, CRASHED, RESET
 }
@@ -162,7 +119,6 @@ class SimulationEngine(val config: SimulationConfig = SimulationConfig()) {
         lastThrust = 0.0
         lastDensity = config.seaLevelAirDensityKgM3
         lastGravity = config.seaLevelGravity
-        state = FlightState.PRE_LAUNCH
     }
 
     /** Feed elapsed wall-clock seconds from Choreographer; safe at 60–120 Hz. */
@@ -191,6 +147,7 @@ class SimulationEngine(val config: SimulationConfig = SimulationConfig()) {
     }
 
     private fun stepPhysics(dt: Double) {
+        if (state == FlightState.RESET) state = FlightState.PRE_LAUNCH
         simTime += dt
         val stageConfig = config.stages.getOrNull(stageIndex)
         val massBefore = totalMass().coerceAtLeast(1.0)
