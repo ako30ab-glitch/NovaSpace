@@ -1,3 +1,5 @@
+pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+
 // AGP 8 requires a namespace. Patch the pinned legacy library before Gradle
 // configures the included subproject.
 val virtualAppBuildFile = file("third_party/VirtualApp/lib/build.gradle")
@@ -11,7 +13,6 @@ if (virtualAppBuildFile.isFile) {
     }
 }
 
-pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
 dependencyResolutionManagement {
     // VirtualApp's library declares its own JitPack/JCenter repositories.
     repositoriesMode.set(RepositoriesMode.PREFER_PROJECT)
