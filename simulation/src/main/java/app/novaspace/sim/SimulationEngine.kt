@@ -89,6 +89,7 @@ class SimulationEngine(val config: SimulationConfig = SimulationConfig()) {
 
     @Synchronized fun enableAutopilot(targetAltitudeMeters: Double): Boolean {
         if (state == FlightState.CRASHED || state == FlightState.LANDED) return false
+        if (stageIndex >= config.stages.size || stageFuel[stageIndex] <= 0.0) return false
         targetAltitude = targetAltitudeMeters.coerceAtLeast(0.0)
         autopilot = true
         if (!engineRunning && stageIndex < config.stages.size && stageFuel[stageIndex] > 0.0) ignite()
