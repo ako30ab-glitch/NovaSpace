@@ -60,7 +60,7 @@ class SimulationEngineTest {
         repeat(60) { engine.advanceFrame(1.0 / 60.0) }
         engine.reset()
         val t = engine.telemetry()
-        assertEquals(FlightState.PRE_LAUNCH, t.state)
+        assertEquals(FlightState.RESET, t.state)
         assertEquals(0.0, t.altitudeMeters, 0.0)
         assertEquals(25.0, t.fuelMassKg, 0.0)
         assertEquals(1, t.stageNumber)
