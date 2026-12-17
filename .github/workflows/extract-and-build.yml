@@ -77,6 +77,49 @@ jobs:
                   1
               )
 
+          # Remove Xposed runtime dependencies before Gradle configures the project.
+          text = re.sub(
+              r'\\n\\s*api\\("me\\.weishu\\.exposed:exposed-core:0\\.8\\.1"\\)\\s*\\{.*?\\n\\s*\\}\\s*\\n',
+              "\\n",
+              text,
+              flags=re.S
+          )
+          text = re.sub(
+              r'^\\s*implementation\\s+"me\\.weishu\\.exposed:exposed-xposedapi:0\\.4\\.6"\\s*
+          assert re.search(r"buildFeatures\s*\{[^}]*\baidl\s*(?:=\s*)?true", text, re.S), "AIDL build feature is not enabled"
+
+          aidl_root = Path("third_party/VirtualApp/lib/src/main/aidl")
+          aidl_files = sorted(aidl_root.rglob("*.aidl")) if aidl_root.exists() else []
+          assert aidl_files, "VirtualApp AIDL source directory is missing or empty"
+          required = {"IActivityManager.aidl", "IAppManager.aidl", "IServiceFetcher.aidl"}
+          present = {f.name for f in aidl_files}
+          missing = required - present
+          assert not missing, f"Missing required AIDL files: {sorted(missing)}"
+
+          print(f"VirtualApp AIDL enabled; verified {len(aidl_files)} AIDL files under {aidl_root}")
+          print("No prepareVirtualAppSource task exists in this workflow; the source patch runs after checkout and before Gradle configuration.")
+          PY
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Build Nova Space with VirtualApp engine
+        run: gradle :app:assembleDebug --stacktrace
+
+      - name: Upload virtual-engine debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: NovaSpace-virtual-engine-debug
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+,
+              "",
+              text,
+              flags=re.M
+          )
+          assert "me.weishu.exposed" not in text, "Xposed runtime dependencies remain in VirtualApp library"
           p.write_text(text)
 
           assert "namespace 'com.lody.virtual'" in text
