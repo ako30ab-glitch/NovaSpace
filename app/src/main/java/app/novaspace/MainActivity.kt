@@ -1,216 +1,182 @@
 package app.novaspace
 
+import android.content.Intent
+import android.content.SharedPreferences
+import android.content.pm.PackageManager
 import android.os.Bundle
-import android.view.Choreographer
+import android.view.LayoutInflater
 import android.view.View
-import android.widget.SeekBar
+import android.view.ViewGroup
+import android.widget.ImageView
+import android.widget.PopupMenu
 import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import app.novaspace.sim.FlightState
-import app.novaspace.sim.SimulationEngine
-import app.novaspace.sim.Telemetry
-import com.google.android.material.button.MaterialButton
-import java.util.Locale
+import androidx.core.content.pm.ShortcutInfoCompat
+import androidx.core.content.pm.ShortcutManagerCompat
+import androidx.core.graphics.drawable.IconCompat
+import androidx.core.graphics.drawable.toBitmap
+import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import java.util.concurrent.Executors
 
 class MainActivity : AppCompatActivity() {
-    private val engine = SimulationEngine()
-    private lateinit var stateView: TextView
-    private lateinit var altitudeView: TextView
-    private lateinit var velocityView: TextView
-    private lateinit var accelerationView: TextView
-    private lateinit var fuelView: TextView
-    private lateinit var massView: TextView
-    private lateinit var stageView: TextView
-    private lateinit var thrustView: TextView
-    private lateinit var atmosphereView: TextView
-    private lateinit var clockView: TextView
-    private lateinit var flightScene: FlightSceneView
-    private lateinit var throttleBar: SeekBar
-    private lateinit var pauseButton: MaterialButton
-    private lateinit var speedButton: MaterialButton
-    private lateinit var autopilotButton: MaterialButton
+    private lateinit var store: AppStore
+    private lateinit var engine: VirtualEngine
+    private lateinit var adapter: ClonedAdapter
+    private lateinit var rv: RecyclerView
+    private lateinit var empty: TextView
+    private lateinit var prefs: SharedPreferences
+    private val io = Executors.newSingleThreadExecutor()
 
-    private var frameRunning = false
-    private var lastFrameNanos = 0L
-    private var lastRenderNanos = 0L
-    private var userPaused = false
-    private val speeds = doubleArrayOf(0.5, 1.0, 2.0, 4.0, 8.0)
-    private var speedIndex = 1
-
-    private val frameCallback = object : Choreographer.FrameCallback {
-        override fun doFrame(frameTimeNanos: Long) {
-            if (!frameRunning) return
-            val delta = if (lastFrameNanos == 0L) 0.0 else
-                (frameTimeNanos - lastFrameNanos).coerceAtLeast(0L) / 1_000_000_000.0
-            lastFrameNanos = frameTimeNanos
-            val telemetry = engine.advanceFrame(delta)
-            flightScene.setTelemetry(telemetry)
-            // Physics is stepped at 120 Hz; UI text is refreshed at ~15 Hz to save power.
-            if (frameTimeNanos - lastRenderNanos >= 66_000_000L) {
-                render(telemetry)
-                lastRenderNanos = frameTimeNanos
-            }
-            if (telemetry.paused || telemetry.state == FlightState.CRASHED || telemetry.state == FlightState.LANDED) {
-                frameRunning = false
-                lastFrameNanos = 0L
-                return
-            }
-            Choreographer.getInstance().postFrameCallback(this)
-        }
-    }
+    private val pick = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { refresh() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        WindowCompat.setDecorFitsSystemWindows(window, false)
         setContentView(R.layout.activity_main)
-        val root = findViewById<View>(R.id.root)
-        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
-            val safe = insets.getInsets(
-                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
-            )
-            view.setPadding(safe.left + dp(18), safe.top + dp(8), safe.right + dp(18), safe.bottom + dp(12))
-            insets
-        }
-        ViewCompat.requestApplyInsets(root)
+        store = AppStore(this)
+        engine = StubEngine(this)
+        prefs = getSharedPreferences("ui", MODE_PRIVATE)
+        empty = findViewById(R.id.empty)
+        adapter = ClonedAdapter(getString(engine.badge), ::launchApp, ::confirmRemove, ::showOptions)
 
-        stateView = findViewById(R.id.state)
-        altitudeView = findViewById(R.id.altitude)
-        velocityView = findViewById(R.id.velocity)
-        accelerationView = findViewById(R.id.acceleration)
-        fuelView = findViewById(R.id.fuel)
-        massView = findViewById(R.id.mass)
-        stageView = findViewById(R.id.stage)
-        thrustView = findViewById(R.id.thrust)
-        atmosphereView = findViewById(R.id.atmosphere)
-        clockView = findViewById(R.id.clock)
-        flightScene = findViewById(R.id.flightScene)
-        throttleBar = findViewById(R.id.throttle)
-        pauseButton = findViewById(R.id.pause)
-        speedButton = findViewById(R.id.speed)
-        autopilotButton = findViewById(R.id.autopilot)
-        autopilotButton.text = autopilotLabel()
+        rv = findViewById(R.id.list)
+        rv.adapter = adapter
+        applyMode(prefs.getBoolean("grid", false))
 
-        throttleBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                if (fromUser) engine.setThrottle(progress / 100.0)
+        findViewById<View>(R.id.btnAdd).setOnClickListener { pick.launch(Intent(this, PickAppActivity::class.java)) }
+        findViewById<View>(R.id.btnMenu).setOnClickListener { showMenu(it) }
+        handleIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent?) {
+        super.onNewIntent(intent)
+        handleIntent(intent)
+    }
+
+    private fun handleIntent(i: Intent?) {
+        val pkg = i?.getStringExtra(EXTRA_PKG) ?: return
+        i.removeExtra(EXTRA_PKG)
+        launchApp(pkg)
+    }
+
+    override fun onResume() { super.onResume(); refresh() }
+    override fun onDestroy() { super.onDestroy(); io.shutdown() }
+
+    private fun applyMode(grid: Boolean) {
+        adapter.grid = grid
+        rv.layoutManager = if (grid) GridLayoutManager(this, 3) else LinearLayoutManager(this)
+        adapter.notifyDataSetChanged()
+    }
+
+    private fun refresh() {
+        io.execute {
+            val pm = packageManager
+            val items = store.all().mapNotNull { p ->
+                try {
+                    val ai = pm.getApplicationInfo(p, 0)
+                    AppInfo(p, pm.getApplicationLabel(ai).toString(), pm.getApplicationIcon(ai))
+                } catch (e: PackageManager.NameNotFoundException) { store.remove(p); null }
             }
-            override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
-            override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
-        })
-
-        findViewById<MaterialButton>(R.id.ignite).setOnClickListener {
-            if (engine.ignite() && throttleBar.progress == 0) throttleBar.progress = 100
-            render(engine.telemetry())
-        }
-        findViewById<MaterialButton>(R.id.shutdown).setOnClickListener {
-            engine.shutdown()
-            throttleBar.progress = 0
-            render(engine.telemetry())
-        }
-        findViewById<MaterialButton>(R.id.stageButton).setOnClickListener {
-            engine.stage()
-            render(engine.telemetry())
-        }
-        autopilotButton.setOnClickListener {
-            val t = engine.telemetry()
-            if (t.autopilotEnabled) {
-                engine.disableAutopilot()
-                autopilotButton.text = autopilotLabel()
-            } else if (engine.enableAutopilot(engine.config.defaultAutopilotTargetAltitudeMeters)) {
-                autopilotButton.text = "AUTOPILOT ON"
+            runOnUiThread {
+                adapter.submit(items)
+                empty.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
             }
-            render(engine.telemetry())
-        }
-        pauseButton.setOnClickListener {
-            userPaused = !userPaused
-            engine.setPaused(userPaused)
-            pauseButton.text = if (userPaused) "RESUME" else "PAUSE"
-            if (!userPaused) startFrameLoop()
-            render(engine.telemetry())
-        }
-        speedButton.setOnClickListener {
-            speedIndex = (speedIndex + 1) % speeds.size
-            engine.setTimeScale(speeds[speedIndex])
-            speedButton.text = "SPEED " + speeds[speedIndex].toString().removeSuffix(".0") + "×"
-        }
-        findViewById<MaterialButton>(R.id.reset).setOnClickListener {
-            engine.reset()
-            userPaused = false
-            speedIndex = 1
-            engine.setTimeScale(1.0)
-            throttleBar.progress = 0
-            pauseButton.text = "PAUSE"
-            speedButton.text = "SPEED 1×"
-            autopilotButton.text = autopilotLabel()
-            render(engine.telemetry())
-            startFrameLoop()
-        }
-        render(engine.telemetry())
-    }
-
-    override fun onResume() {
-        super.onResume()
-        engine.setPaused(userPaused)
-        startFrameLoop()
-    }
-
-    override fun onPause() {
-        stopFrameLoop()
-        engine.setPaused(true)
-        super.onPause()
-    }
-
-    override fun onDestroy() {
-        stopFrameLoop()
-        super.onDestroy()
-    }
-
-    private fun startFrameLoop() {
-        if (frameRunning) return
-        frameRunning = true
-        lastFrameNanos = 0L
-        Choreographer.getInstance().postFrameCallback(frameCallback)
-    }
-
-    private fun stopFrameLoop() {
-        frameRunning = false
-        Choreographer.getInstance().removeFrameCallback(frameCallback)
-        lastFrameNanos = 0L
-    }
-
-    private fun render(t: Telemetry) {
-        flightScene.setTelemetry(t)
-        stateView.text = t.state.name.replace('_', ' ')
-        altitudeView.text = if (t.altitudeMeters >= 10_000.0)
-            String.format(Locale.US, "%.2f km", t.altitudeMeters / 1000.0)
-        else String.format(Locale.US, "%.0f m", t.altitudeMeters)
-        velocityView.text = String.format(Locale.US, "Vertical speed  %+.1f m/s", t.verticalVelocityMps)
-        accelerationView.text = String.format(Locale.US, "Acceleration  %+.2f m/s²", t.verticalAccelerationMps2)
-        fuelView.text = String.format(Locale.US, "Fuel  %.0f kg", t.fuelMassKg)
-        massView.text = String.format(Locale.US, "Mass  %.0f kg", t.totalMassKg)
-        stageView.text = "Stage  ${t.stageNumber} / ${t.stageCount}"
-        thrustView.text = String.format(Locale.US, "Thrust  %.0f kN", t.thrustN / 1000.0)
-        atmosphereView.text = String.format(Locale.US, "Air density  %.4f kg/m³   •   g %.3f m/s²", t.airDensityKgM3, t.gravityMps2)
-        val minutes = (t.simulationTimeSeconds / 60.0).toInt()
-        val seconds = t.simulationTimeSeconds - minutes * 60.0
-        clockView.text = String.format(Locale.US, "T+ %02d:%04.1f", minutes, seconds)
-        if (t.paused != userPaused) {
-            // App backgrounding may pause the solver independently of the user's pause button.
-            pauseButton.text = if (userPaused) "RESUME" else "PAUSE"
-        }
-        if (t.state == FlightState.CRASHED || t.state == FlightState.LANDED) {
-            autopilotButton.text = if (t.state == FlightState.CRASHED) "CRASHED" else "LANDED"
         }
     }
 
-    private fun autopilotLabel(): String = String.format(
-        Locale.US,
-        "AUTOPILOT %.0f KM",
-        engine.config.defaultAutopilotTargetAltitudeMeters / 1000.0
-    )
+    private fun launchApp(a: AppInfo) = launchApp(a.pkg)
+    private fun launchApp(pkg: String) {
+        if (!engine.launch(pkg)) Toast.makeText(this, R.string.launch_failed, Toast.LENGTH_SHORT).show()
+    }
 
-    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+    private fun confirmRemove(a: AppInfo) {
+        AlertDialog.Builder(this)
+            .setMessage(getString(R.string.confirm_remove, a.label))
+            .setPositiveButton(R.string.remove) { _, _ -> store.remove(a.pkg); refresh() }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun showOptions(a: AppInfo) {
+        AlertDialog.Builder(this)
+            .setTitle(a.label)
+            .setItems(arrayOf(getString(R.string.shortcut), getString(R.string.remove))) { _, which ->
+                if (which == 0) pinShortcut(a) else confirmRemove(a)
+            }.show()
+    }
+
+    private fun pinShortcut(a: AppInfo) {
+        if (!ShortcutManagerCompat.isRequestPinShortcutSupported(this)) {
+            Toast.makeText(this, R.string.shortcut_unsupported, Toast.LENGTH_SHORT).show(); return
+        }
+        val i = Intent(this, MainActivity::class.java).setAction(Intent.ACTION_VIEW).putExtra(EXTRA_PKG, a.pkg)
+        val s = ShortcutInfoCompat.Builder(this, "pin_" + a.pkg)
+            .setShortLabel(a.label)
+            .setIcon(IconCompat.createWithBitmap(a.icon.toBitmap(128, 128)))
+            .setIntent(i).build()
+        ShortcutManagerCompat.requestPinShortcut(this, s, null)
+    }
+
+    private fun showMenu(anchor: View) {
+        PopupMenu(this, anchor).apply {
+            val grid = prefs.getBoolean("grid", false)
+            menu.add(0, 0, 0, if (grid) R.string.menu_list else R.string.menu_grid)
+            menu.add(0, 1, 1, R.string.menu_clear)
+            menu.add(0, 2, 2, R.string.menu_about)
+            setOnMenuItemClickListener {
+                when (it.itemId) {
+                    0 -> { prefs.edit().putBoolean("grid", !grid).apply(); applyMode(!grid) }
+                    1 -> { store.clear(); refresh() }
+                    else -> AlertDialog.Builder(this@MainActivity).setTitle(R.string.app_name)
+                        .setMessage(R.string.about_text).setPositiveButton(android.R.string.ok, null).show()
+                }
+                true
+            }
+            show()
+        }
+    }
+
+    companion object { const val EXTRA_PKG = "launch_pkg" }
+}
+
+class ClonedAdapter(
+    private val badge: String,
+    private val onLaunch: (AppInfo) -> Unit,
+    private val onRemove: (AppInfo) -> Unit,
+    private val onOptions: (AppInfo) -> Unit
+) : RecyclerView.Adapter<ClonedAdapter.VH>() {
+    var grid = false
+    private var items: List<AppInfo> = emptyList()
+    fun submit(l: List<AppInfo>) { items = l; notifyDataSetChanged() }
+
+    class VH(v: View) : RecyclerView.ViewHolder(v) {
+        val icon: ImageView = v.findViewById(R.id.icon)
+        val name: TextView = v.findViewById(R.id.name)
+        val pkg: TextView? = v.findViewById(R.id.pkg)
+        val badge: TextView? = v.findViewById(R.id.badge)
+        val launch: View? = v.findViewById(R.id.btnLaunch)
+        val remove: View? = v.findViewById(R.id.btnRemove)
+    }
+
+    override fun getItemViewType(position: Int) = if (grid) 1 else 0
+
+    override fun onCreateViewHolder(p: ViewGroup, t: Int): VH {
+        val layout = if (t == 1) R.layout.item_grid_app else R.layout.item_cloned_app
+        return VH(LayoutInflater.from(p.context).inflate(layout, p, false))
+    }
+
+    override fun onBindViewHolder(h: VH, i: Int) {
+        val a = items[i]
+        h.icon.setImageDrawable(a.icon); h.name.text = a.label
+        h.pkg?.text = a.pkg; h.badge?.text = badge
+        h.launch?.setOnClickListener { onLaunch(a) }
+        h.remove?.setOnClickListener { onRemove(a) }
+        if (grid) h.itemView.setOnClickListener { onLaunch(a) }
+        h.itemView.setOnLongClickListener { onOptions(a); true }
+    }
+    override fun getItemCount() = items.size
 }
