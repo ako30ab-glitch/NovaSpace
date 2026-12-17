@@ -4,4 +4,4 @@ dependencyResolutionManagement {
     repositories { google(); mavenCentral() }
 }
 rootProject.name = "NovaSpace"
-include(":app")
+include(":app", ":simulation")
