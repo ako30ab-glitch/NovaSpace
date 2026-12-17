@@ -27,6 +27,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var thrustView: TextView
     private lateinit var atmosphereView: TextView
     private lateinit var clockView: TextView
+    private lateinit var flightScene: FlightSceneView
     private lateinit var throttleBar: SeekBar
     private lateinit var pauseButton: MaterialButton
     private lateinit var speedButton: MaterialButton
@@ -46,6 +47,7 @@ class MainActivity : AppCompatActivity() {
                 (frameTimeNanos - lastFrameNanos).coerceAtLeast(0L) / 1_000_000_000.0
             lastFrameNanos = frameTimeNanos
             val telemetry = engine.advanceFrame(delta)
+            flightScene.setTelemetry(telemetry)
             // Physics is stepped at 120 Hz; UI text is refreshed at ~15 Hz to save power.
             if (frameTimeNanos - lastRenderNanos >= 66_000_000L) {
                 render(telemetry)
@@ -79,6 +81,7 @@ class MainActivity : AppCompatActivity() {
         thrustView = findViewById(R.id.thrust)
         atmosphereView = findViewById(R.id.atmosphere)
         clockView = findViewById(R.id.clock)
+        flightScene = findViewById(R.id.flightScene)
         throttleBar = findViewById(R.id.throttle)
         pauseButton = findViewById(R.id.pause)
         speedButton = findViewById(R.id.speed)
@@ -171,6 +174,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun render(t: Telemetry) {
+        flightScene.setTelemetry(t)
         stateView.text = t.state.name.replace('_', ' ')
         altitudeView.text = if (t.altitudeMeters >= 10_000.0)
             String.format(Locale.US, "%.2f km", t.altitudeMeters / 1000.0)
