@@ -1,4 +1,5 @@
 pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+
 dependencyResolutionManagement {
     // VirtualApp's library declares its own JitPack/JCenter repositories.
     repositoriesMode.set(RepositoriesMode.PREFER_PROJECT)

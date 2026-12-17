@@ -38,18 +38,11 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Set up Android SDK and pinned NDK
+        uses: android-actions/setup-android@v3
+
       - name: Install VirtualApp native build toolchain
-        shell: bash
-        run: |
-          set -euo pipefail
-          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
-          test -d "$SDK_ROOT/cmdline-tools"
-          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort | tail -n 1)"
-          test -x "$SDKMANAGER"
-          set +o pipefail
-          yes 2>/dev/null | "$SDKMANAGER" --licenses
-          set -o pipefail
-          "$SDKMANAGER" --install "platforms;android-34" "build-tools;30.0.0" "ndk;21.4.7075529"
+        run: sdkmanager "ndk;21.4.7075529" "build-tools;30.0.0"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
