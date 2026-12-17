@@ -22,6 +22,15 @@ class SimulationEngineTest {
         assertEquals(at60.telemetry().altitudeMeters, at120.telemetry().altitudeMeters, 1e-6)
     }
 
+    @Test fun idleVehicleRemainsOnLaunchPad() {
+        val engine = smallEngine()
+        repeat(120) { engine.advanceFrame(1.0 / 120.0) }
+        val t = engine.telemetry()
+        assertEquals(FlightState.PRE_LAUNCH, t.state)
+        assertEquals(0.0, t.altitudeMeters, 0.0)
+        assertEquals(0.0, t.verticalVelocityMps, 0.0)
+    }
+
     @Test fun throttleConsumesFuelAndCreatesUpwardMotion() {
         val engine = smallEngine()
         engine.setThrottle(1.0)
