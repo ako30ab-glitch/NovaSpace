@@ -1,0 +1,59 @@
+name: Extract NovaSpace source and build APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  extract-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Extract project archive into repository root
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/novaspace-archive
+          unzip -q NovaSpace-integrated.zip -d /tmp/novaspace-archive
+          test -d /tmp/novaspace-archive/NovaSpace
+          cp -a /tmp/novaspace-archive/NovaSpace/. .
+          test -f app/build.gradle.kts
+          test -f app/src/main/AndroidManifest.xml
+          git add -A -- .
+          if ! git diff --cached --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "Extract NovaSpace Android project into repository root"
+            git push
+          else
+            echo "Project files are already up to date."
+          fi
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: Build debug APK
+        run: gradle assembleDebug
+
+      - name: Upload debug APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NovaSpace-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
