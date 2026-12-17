@@ -15,17 +15,21 @@ class NovaApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         NovaCrashHandler.install(this)
+        engineReady = false
         try {
-            // Xposed implementation remains in the source tree, but stays disabled.
-            getFileStreamPath(".disable_xposed").apply {
-                if (!exists()) createNewFile()
-            }
             VirtualCore.get().startup(this)
             VirtualCore.get().waitForEngine()
-            Log.i("NOVA", "VirtualApp engine initialized; xposed disabled.")
+            engineReady = true
+            Log.i("NOVA", "VirtualApp engine initialized; Xposed module loading is removed.")
         } catch (t: Throwable) {
             Log.e("NOVA", "VirtualApp engine initialization failed", t)
         }
         Log.i("NOVA", "Application.onCreate process=${NovaCrashHandler.processName(this)}")
+    }
+
+    companion object {
+        @Volatile
+        var engineReady: Boolean = false
+            private set
     }
 }
