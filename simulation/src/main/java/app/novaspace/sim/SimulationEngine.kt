@@ -257,14 +257,16 @@ class SimulationEngine(val config: SimulationConfig = SimulationConfig()) {
         }
         val altitudeError = (targetAltitude - altitude).coerceAtLeast(0.0)
         val desiredVelocity = min(120.0, sqrt(2.0 * gravity * altitudeError))
-        val desiredAcceleration = config.autopilotKp * (desiredVelocity - velocity)
+        val velocityError = desiredVelocity - velocity
+        val overspeedDamping = if (velocityError < 0.0) config.autopilotKd * velocityError else 0.0
+        val desiredAcceleration = config.autopilotKp * velocityError + overspeedDamping
         val requiredThrust = mass * (gravity + desiredAcceleration)
         val active = config.stages.getOrNull(stageIndex) ?: return
         throttle = (requiredThrust / active.maxThrustN).coerceIn(0.0, 1.0)
         if (stageFuel[stageIndex] > 0.0) engineRunning = true
     }
 
-    private fun remainingFuel(): Double = stageFuel.sum()
+    private fun remainingFuel(): Double = stageFuel.drop(stageIndex).sum()
 
     /** Current and future stages only; already separated stages are discarded. */
     private fun totalMass(): Double {
