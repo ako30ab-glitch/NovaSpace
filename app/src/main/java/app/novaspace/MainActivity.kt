@@ -118,7 +118,7 @@ class MainActivity : AppCompatActivity() {
             if (t.autopilotEnabled) {
                 engine.disableAutopilot()
                 autopilotButton.text = "AUTOPILOT 10 KM"
-            } else if (engine.enableAutopilot(10_000.0)) {
+            } else if (engine.enableAutopilot(engine.config.defaultAutopilotTargetAltitudeMeters)) {
                 autopilotButton.text = "AUTOPILOT ON"
             }
             render(engine.telemetry())
