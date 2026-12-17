@@ -172,7 +172,7 @@ class SimulationEngine(val config: SimulationConfig = SimulationConfig()) {
             }
         }
 
-        val activeConfig = config.stages.getOrNull(stageIndex) ?: stageConfig
+        val activeConfig = stageConfig // use the stage that produced this step's thrust
         val cd = activeConfig?.dragCoefficient ?: 0.0
         val area = activeConfig?.referenceAreaM2 ?: 0.0
         val dragMagnitude = 0.5 * density * cd * area * velocity * abs(velocity)
