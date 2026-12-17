@@ -49,6 +49,23 @@ jobs:
         with:
           gradle-version: '8.7'
 
+      - name: Add AGP 8 namespace to legacy VirtualApp library
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("third_party/VirtualApp/lib/build.gradle")
+          s = p.read_text()
+          if "namespace 'com.lody.virtual'" not in s:
+              if "android {\\n" not in s:
+                  raise SystemExit("Could not locate VirtualApp android block")
+              s = s.replace("android {\\n", "android {\\n    namespace 'com.lody.virtual'\\n", 1)
+              p.write_text(s)
+          assert "namespace 'com.lody.virtual'" in p.read_text()
+          print("VirtualApp namespace configured: com.lody.virtual")
+          PY
+
       - name: Build Nova Space with VirtualApp engine
         run: gradle :app:assembleDebug
 

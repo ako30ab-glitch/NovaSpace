@@ -4,21 +4,14 @@ plugins {
     id("org.jetbrains.kotlin.android") version "1.9.24" apply false
 }
 
-// Set the namespace as soon as the Android library plugin is applied,
-// before AGP creates the library variants.
-project(":virtualapp") {
-    plugins.withId("com.android.library") {
-        extensions.configure<com.android.build.gradle.LibraryExtension> {
-            namespace = "com.lody.virtual"
-        }
-    }
-}
-
 // Apply the documented Nova safety patch to the pinned, readable VirtualApp
 // source before either Android module compiles it.
 val prepareVirtualAppSource by tasks.registering {
     doLast {
         val patches = mapOf(
+            "third_party/VirtualApp/lib/build.gradle" to listOf(
+                "android {\n" to "android {\n    namespace 'com.lody.virtual'\n"
+            ),
             "third_party/VirtualApp/lib/src/main/java/com/lody/virtual/client/VClientImpl.java" to listOf(
                 "mirror.android.os.Build.SERIAL.set(deviceInfo.serial);" to "// NOVA: device identity override disabled."
             ),

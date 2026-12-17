@@ -21,9 +21,7 @@ class NovaApplication : Application() {
                 if (!exists()) createNewFile()
             }
             VirtualCore.get().startup(this)
-            if (VirtualCore.get().isMainProcess) {
-                VirtualCore.get().waitForEngine()
-            }
+            VirtualCore.get().waitForEngine()
             Log.i("NOVA", "VirtualApp engine initialized; xposed disabled.")
         } catch (t: Throwable) {
             Log.e("NOVA", "VirtualApp engine initialization failed", t)
