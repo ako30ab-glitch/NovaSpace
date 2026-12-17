@@ -43,6 +43,7 @@ data class SimulationConfig(
         require(earthRadiusMeters > 0.0 && seaLevelGravity > 0.0)
         require(seaLevelAirDensityKgM3 >= 0.0 && atmosphereScaleHeightMeters > 0.0)
         require(defaultAutopilotTargetAltitudeMeters >= 0.0)
+        require(autopilotKp >= 0.0 && autopilotKd >= 0.0)
         require(minimumTimeScale > 0.0 && maximumTimeScale >= minimumTimeScale)
         require(stages.isNotEmpty())
     }
