@@ -132,7 +132,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
         try {
-            val uri = FileProvider.getUriForFile(this, "$"+"packageName.fileprovider", report)
+            val uri = FileProvider.getUriForFile(this, "${packageName}.fileprovider", report)
             val send = Intent(Intent.ACTION_SEND).apply {
                 type = "text/plain"
                 putExtra(Intent.EXTRA_SUBJECT, getString(R.string.crash_report_subject))
