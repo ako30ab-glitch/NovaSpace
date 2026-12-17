@@ -6,9 +6,9 @@ val virtualAppBuildFile = file("third_party/VirtualApp/lib/build.gradle")
 if (virtualAppBuildFile.isFile) {
     val original = virtualAppBuildFile.readText()
     if (!original.contains("namespace 'com.lody.virtual'")) {
-        check(original.contains("android {\\n")) { "VirtualApp android block not found" }
+        check(original.contains("android {\n")) { "VirtualApp android block not found" }
         virtualAppBuildFile.writeText(
-            original.replaceFirst("android {\\n", "android {\\n    namespace 'com.lody.virtual'\\n")
+            original.replaceFirst("android {\n", "android {\n    namespace 'com.lody.virtual'\n")
         )
     }
 }
