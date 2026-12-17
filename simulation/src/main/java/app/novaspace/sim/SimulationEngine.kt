@@ -72,7 +72,8 @@ class SimulationEngine(val config: SimulationConfig = SimulationConfig()) {
         engineRunning = false
         throttle = 0.0
         if (state == FlightState.ASCENT || state == FlightState.IGNITION) {
-            state = if (velocity > 0.0) FlightState.COAST else FlightState.DESCENT
+            state = if (altitude <= 0.0 && abs(velocity) < 0.01) FlightState.PRE_LAUNCH
+            else if (velocity > 0.0) FlightState.COAST else FlightState.DESCENT
         }
     }
 
@@ -176,6 +177,19 @@ class SimulationEngine(val config: SimulationConfig = SimulationConfig()) {
         val area = activeConfig?.referenceAreaM2 ?: 0.0
         val dragMagnitude = 0.5 * density * cd * area * velocity * abs(velocity)
         val netAcceleration = (thrust - dragMagnitude) / massBefore - gravity
+
+        // The launch pad supports the vehicle until thrust exceeds its weight.
+        // This prevents an idle vehicle from falling through the ground at t=0.
+        if (altitude <= 0.0 && velocity <= 0.0 && netAcceleration <= 0.0) {
+            acceleration = 0.0
+            velocity = 0.0
+            altitude = 0.0
+            if (state == FlightState.IGNITION && !engineRunning) state = FlightState.PRE_LAUNCH
+            lastThrust = thrust
+            lastDensity = density
+            lastGravity = gravity
+            return
+        }
 
         acceleration = netAcceleration
         velocity += acceleration * dt
