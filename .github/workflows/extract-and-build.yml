@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: novaspace-stage1-${{ github.ref }}
+  group: novaspace-stage1-\${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -42,43 +42,67 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          SDK_ROOT="\${ANDROID_HOME:-\${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           test -d "$SDK_ROOT/cmdline-tools"
           SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort | tail -n 1)"
           test -x "$SDKMANAGER"
-          # The old "tools" SDK package is obsolete; accept licenses and install
-          # only the platform/build tools and NDK required by this project.
           set +o pipefail
           yes 2>/dev/null | "$SDKMANAGER" --licenses
           set -o pipefail
           "$SDKMANAGER" --install "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;21.4.7075529"
+
+      - name: Configure legacy VirtualApp library for AGP 8 and AIDL
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          p = Path("third_party/VirtualApp/lib/build.gradle")
+          text = p.read_text()
+
+          if "namespace 'com.lody.virtual'" not in text:
+              text = text.replace("android {", "android {\n    namespace 'com.lody.virtual'", 1)
+
+          if not re.search(r"buildFeatures\s*\{[^}]*\baidl\s*(?:=\s*)?true", text, re.S):
+              text = text.replace(
+                  "android {",
+                  "android {\n    buildFeatures {\n        aidl true\n    }",
+                  1
+              )
+
+          if "src/main/aidl" not in text:
+              text = text.replace(
+                  "    buildTypes {",
+                  "    sourceSets {\n        main {\n            aidl.srcDirs = ['src/main/aidl']\n        }\n    }\n    buildTypes {",
+                  1
+              )
+
+          p.write_text(text)
+
+          assert "namespace 'com.lody.virtual'" in text
+          assert re.search(r"buildFeatures\s*\{[^}]*\baidl\s*(?:=\s*)?true", text, re.S), "AIDL build feature is not enabled"
+
+          aidl_root = Path("third_party/VirtualApp/lib/src/main/aidl")
+          aidl_files = sorted(aidl_root.rglob("*.aidl")) if aidl_root.exists() else []
+          assert aidl_files, "VirtualApp AIDL source directory is missing or empty"
+          required = {"IActivityManager.aidl", "IAppManager.aidl", "IServiceFetcher.aidl"}
+          present = {f.name for f in aidl_files}
+          missing = required - present
+          assert not missing, f"Missing required AIDL files: {sorted(missing)}"
+
+          print(f"VirtualApp AIDL enabled; verified {len(aidl_files)} AIDL files under {aidl_root}")
+          print("No prepareVirtualAppSource task exists in this workflow; the source patch runs after checkout and before Gradle configuration.")
+          PY
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
 
-      - name: Add AGP 8 namespace to legacy VirtualApp library
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path("third_party/VirtualApp/lib/build.gradle")
-          lines = p.read_text().splitlines()
-          if "namespace 'com.lody.virtual'" not in lines:
-              try:
-                  i = lines.index("android {")
-              except ValueError:
-                  raise SystemExit("Could not locate VirtualApp android block")
-              lines.insert(i + 1, "    namespace 'com.lody.virtual'")
-              p.write_text("\n".join(lines) + "\n")
-          assert "namespace 'com.lody.virtual'" in p.read_text()
-          print("VirtualApp namespace configured: com.lody.virtual")
-          PY
-
       - name: Build Nova Space with VirtualApp engine
-        run: gradle :app:assembleDebug
+        run: gradle :app:assembleDebug --stacktrace
 
       - name: Upload virtual-engine debug APK
         uses: actions/upload-artifact@v4
