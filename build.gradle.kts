@@ -20,32 +20,7 @@ val prepareVirtualAppSource by tasks.registering {
                 """    implementation "me.weishu.exposed:exposed-xposedapi:0.4.6"
 """ to ""
             ),
-            "third_party/VirtualApp/lib/src/main/java/com/lody/virtual/client/VClientImpl.java" to listOf(
-                "import me.weishu.exposed.ExposedBridge;\n" to "",
-                """        boolean enableXposed = VirtualCore.get().isXposedEnabled();
-        // On Android 14+ (API 34+), Epic/SandHook may crash due to ART changes.
-        // Xposed is disabled by default on API 34+ via auto-created .disable_xposed file.
-        // Users can re-enable from Settings at their own risk.
-        if (enableXposed) {
-            VLog.i(TAG, "Xposed is enabled (API " + Build.VERSION.SDK_INT + ").");
-            try {
-                ClassLoader originClassLoader = context.getClassLoader();
-                ExposedBridge.initOnce(context, data.appInfo, originClassLoader);
-                List<InstalledAppInfo> modules = VirtualCore.get().getInstalledApps(0);
-                for (InstalledAppInfo module : modules) {
-                    ExposedBridge.loadModule(module.apkPath, module.getOdexFile().getParent(), module.libPath,
-                            data.appInfo, originClassLoader);
-                }
-            } catch (Throwable e) {
-                VLog.e(TAG, "Xposed initialization failed (non-fatal)", e);
-            }
-        } else {
-            VLog.w(TAG, "Xposed is disable..");
-        }
 
-""" to """        // NOVA: Xposed module loading removed from the guest process.
-"""
-            ),
             "third_party/VirtualApp/lib/src/main/java/com/lody/virtual/client/VClientImpl.java" to listOf(
                 "import me.weishu.exposed.ExposedBridge;\n" to "",
                 """        boolean enableXposed = VirtualCore.get().isXposedEnabled();
