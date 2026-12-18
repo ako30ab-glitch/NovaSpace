@@ -10,20 +10,52 @@ import java.io.PrintWriter
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import top.niunaijun.blackbox.BlackBoxCore
+import top.niunaijun.blackbox.app.configuration.ClientConfiguration
 
 /**
- * Host application bootstrap.
- *
- * The local space.log records uncaught Java/Kotlin crashes and (on Android 11+)
- * the OS-reported reason for the previous process exit. It never uploads logs.
+ * Host bootstrap: starts BlackBox and records local process diagnostics.
+ * Logs stay in the app-private filesDir/space.log and are never uploaded.
  */
 class NovaApp : Application() {
     private var previousHandler: Thread.UncaughtExceptionHandler? = null
+    var isBlackBoxReady: Boolean = false
+        private set
+    lateinit var engineProvider: EngineProvider
+        private set
+
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(base)
+        runCatching {
+            BlackBoxCore.get().doAttachBaseContext(base, object : ClientConfiguration() {
+                override fun getHostPackageName(): String = base.packageName
+            })
+            isBlackBoxReady = true
+        }.onFailure { error ->
+            recordDiagnostic("BLACKBOX_ATTACH_FAILED", error.message ?: "Unknown initialization error", error)
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
         installCrashHandler()
         recordPreviousProcessExit()
+
+        if (isBlackBoxReady) {
+            runCatching { BlackBoxCore.get().doCreate() }
+                .onFailure { error ->
+                    isBlackBoxReady = false
+                    recordDiagnostic("BLACKBOX_CREATE_FAILED", error.message ?: "Unknown initialization error", error)
+                }
+        }
+        engineProvider = EngineProviderRegistry.create(this)
+    }
+
+    fun recordDiagnostic(event: String, message: String, error: Throwable? = null) {
+        appendLog(event) { out ->
+            out.println(message)
+            error?.printStackTrace(out)
+        }
     }
 
     private fun installCrashHandler() {
