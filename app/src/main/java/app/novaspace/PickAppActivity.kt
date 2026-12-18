@@ -16,6 +16,8 @@ import androidx.recyclerview.widget.RecyclerView
 import java.util.concurrent.Executors
 
 class PickAppActivity : AppCompatActivity() {
+    companion object { const val EXTRA_SELECTED_PKG = "selected_package_for_permissions" }
+
     private lateinit var adapter: PickAdapter
     private val io = Executors.newSingleThreadExecutor()
 
@@ -23,7 +25,11 @@ class PickAppActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_pick)
         val store = AppStore(this)
-        adapter = PickAdapter { store.add(it.pkg); setResult(RESULT_OK); finish() }
+        adapter = PickAdapter {
+            store.add(it.pkg)
+            setResult(RESULT_OK, Intent().putExtra(EXTRA_SELECTED_PKG, it.pkg))
+            finish()
+        }
 
         val rv = findViewById<RecyclerView>(R.id.list)
         rv.layoutManager = LinearLayoutManager(this)
