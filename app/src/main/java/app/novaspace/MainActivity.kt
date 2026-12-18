@@ -67,7 +67,7 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
         createNotificationChannel()
         store = AppStore(this)
-        engine = StubEngine(this)
+        engine = (application as NovaApp).engineProvider
         prefs = getSharedPreferences("ui", MODE_PRIVATE)
         empty = findViewById(R.id.empty)
         adapter = ClonedAdapter(getString(engine.badge), ::launchApp, ::confirmRemove, ::showOptions)
@@ -243,7 +243,15 @@ class MainActivity : AppCompatActivity() {
 
     private fun launchApp(a: AppInfo) = launchApp(a.pkg)
     private fun launchApp(pkg: String) {
-        if (!engine.launch(pkg)) Toast.makeText(this, R.string.launch_failed, Toast.LENGTH_SHORT).show()
+        io.execute {
+            val launched = runCatching { engine.launch(pkg) }.getOrElse { error ->
+                (application as? NovaApp)?.recordDiagnostic("GUEST_LAUNCH_FAILED", "package=$pkg", error)
+                false
+            }
+            if (!launched) runOnUiThread {
+                Toast.makeText(this, R.string.launch_failed, Toast.LENGTH_LONG).show()
+            }
+        }
     }
 
     private fun confirmRemove(a: AppInfo) {
