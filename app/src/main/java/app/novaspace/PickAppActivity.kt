@@ -10,6 +10,7 @@ import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -26,9 +27,18 @@ class PickAppActivity : AppCompatActivity() {
         setContentView(R.layout.activity_pick)
         val store = AppStore(this)
         adapter = PickAdapter {
-            store.add(it.pkg)
-            setResult(RESULT_OK, Intent().putExtra(EXTRA_SELECTED_PKG, it.pkg))
-            finish()
+            runCatching { store.add(it.pkg) }
+                .onSuccess {
+                    setResult(RESULT_OK, Intent().putExtra(EXTRA_SELECTED_PKG, it.pkg))
+                    finish()
+                }
+                .onFailure { error ->
+                    Toast.makeText(
+                        this,
+                        error.message ?: getString(R.string.launch_failed),
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
         }
 
         val rv = findViewById<RecyclerView>(R.id.list)
