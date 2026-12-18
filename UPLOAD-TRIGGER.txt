@@ -1,1 +1,0 @@
-This file triggers the NovaSpace source extraction and APK build workflow. It can be removed after the workflow completes.
