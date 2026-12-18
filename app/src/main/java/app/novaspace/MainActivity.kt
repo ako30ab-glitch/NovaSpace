@@ -39,7 +39,13 @@ class MainActivity : AppCompatActivity() {
     private lateinit var prefs: SharedPreferences
     private val io = Executors.newSingleThreadExecutor()
 
-    private val pick = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { refresh() }
+    private val pick = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        refresh()
+        val selectedPkg = result.data?.getStringExtra(PickAppActivity.EXTRA_SELECTED_PKG)
+        if (result.resultCode == RESULT_OK && !selectedPkg.isNullOrBlank()) {
+            showAddedAppPermissionPrompt(selectedPkg)
+        }
+    }
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) Toast.makeText(this, "Nova Space notifications enabled.", Toast.LENGTH_SHORT).show()
         else openOwnNotificationSettings()
@@ -107,6 +113,20 @@ class MainActivity : AppCompatActivity() {
         }
         runCatching { startActivity(intent) }
             .onFailure { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
+    }
+
+    private fun showAddedAppPermissionPrompt(pkg: String) {
+        runCatching {
+            val ai = packageManager.getApplicationInfo(pkg, 0)
+            AppInfo(pkg, packageManager.getApplicationLabel(ai).toString(), packageManager.getApplicationIcon(ai))
+        }.onSuccess { app ->
+            AlertDialog.Builder(this)
+                .setTitle(app.label)
+                .setMessage(R.string.permission_settings_hint)
+                .setPositiveButton(R.string.app_permissions) { _, _ -> openGamePermissionSettings(app) }
+                .setNegativeButton(R.string.cancel, null)
+                .show()
+        }
     }
 
     private fun openGamePermissionSettings(a: AppInfo) {
