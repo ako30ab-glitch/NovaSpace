@@ -26,10 +26,10 @@ class PickAppActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_pick)
         val store = AppStore(this)
-        adapter = PickAdapter {
-            runCatching { store.add(it.pkg) }
+        adapter = PickAdapter { selected ->
+            runCatching { store.add(selected.pkg) }
                 .onSuccess {
-                    setResult(RESULT_OK, Intent().putExtra(EXTRA_SELECTED_PKG, it.pkg))
+                    setResult(RESULT_OK, Intent().putExtra(EXTRA_SELECTED_PKG, selected.pkg))
                     finish()
                 }
                 .onFailure { error ->
