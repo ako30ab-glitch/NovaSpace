@@ -1,0 +1,66 @@
+name: NovaSpace First APK Test
+
+on:
+  push:
+    branches:
+      - engine-foundation-test
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: novaspace-first-apk-test
+  cancel-in-progress: true
+
+jobs:
+  build-debug-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout test branch
+        uses: actions/checkout@v4
+
+      - name: Reassemble verified source overlay
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat .build/part-*.b64 > /tmp/novaspace-overlay.b64
+          base64 --decode /tmp/novaspace-overlay.b64 > /tmp/novaspace-overlay.tar.gz
+          echo "434da76d65e0f861277d0092eaa28eae378693ee6265c43f8a45978318c1c2fa  /tmp/novaspace-overlay.tar.gz" | sha256sum --check
+          tar -xzf /tmp/novaspace-overlay.tar.gz -C .
+          rm -rf .build
+          rm -f app/src/main/jniLibs/arm64-v8a/libvanta_string_vault.so
+          rmdir app/src/main/jniLibs/arm64-v8a app/src/main/jniLibs 2>/dev/null || true
+          test -f app/src/main/java/app/novaspace/EngineProvider.kt
+          test -f app/src/main/java/app/novaspace/GuestPackageInstaller.kt
+          test -f app/src/main/java/app/novaspace/IsolatedStorage.kt
+          test -f app/src/main/AndroidManifest.xml
+          test -f app/build.gradle.kts
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android 35 SDK packages
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Set up Gradle 8.10.2
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.10.2"
+
+      - name: Build debug APK
+        run: gradle :app:assembleDebug --stacktrace
+
+      - name: Upload first test APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: NovaSpace-test-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
