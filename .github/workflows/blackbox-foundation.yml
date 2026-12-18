@@ -36,8 +36,6 @@ jobs:
             "build-tools;36.1.0" \
             "ndk;29.0.13846066"
 
-      # Keep the same signing certificate between builds so a new APK can
-      # replace an earlier NovaSpace install without a signature conflict.
       - name: Restore stable debug signing key
         uses: actions/cache@v4
         with:
@@ -65,6 +63,23 @@ jobs:
       - name: Build debug APK
         run: gradle :app:assembleDebug --stacktrace
 
+      - name: Align and explicitly sign APK with v1 and v2
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          TOOLS="$ANDROID_HOME/build-tools/36.1.0"
+          "$TOOLS/zipalign" -f -v 4 "$APK" "$APK.aligned"
+          mv "$APK.aligned" "$APK"
+          "$TOOLS/apksigner" sign \
+            --ks "$HOME/.android/debug.keystore" \
+            --ks-key-alias androiddebugkey \
+            --ks-pass pass:android \
+            --key-pass pass:android \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            "$APK"
+
       - name: Verify install compatibility and write report
         shell: bash
         run: |
@@ -81,18 +96,18 @@ jobs:
 
           BADGING="$("$TOOLS/aapt" dump badging "$APK")"
           printf '%s\n' "$BADGING" | head -n 12
-          grep -Fq "package: name='app.novaspace' versionCode='3'" <<< "$BADGING"
-          grep -Fq "sdkVersion:'24'" <<< "$BADGING"
-          grep -Fq "targetSdkVersion:'28'" <<< "$BADGING"
+          grep -Fq "package: name='app.novaspace' versionCode='4'" <<< "$BADGING"
+          grep -Fq "sdkVersion:'33'" <<< "$BADGING"
+          grep -Fq "targetSdkVersion:'34'" <<< "$BADGING"
           grep -Fq "native-code: 'arm64-v8a'" <<< "$BADGING"
 
           mkdir -p app/build/reports
           {
             echo "APK: $APK"
             echo "Package: app.novaspace"
-            echo "Version: 3 (1.1.1-install-fix)"
-            echo "Minimum Android API: 24"
-            echo "Target Android API: 28"
+            echo "Version: 4 (1.1.2-android13-plus)"
+            echo "Minimum Android: 13 (API 33)"
+            echo "Target Android: 14 (API 34)"
             echo "Native ABI: arm64-v8a"
             echo "ZIP alignment: passed"
             echo "APK v1 signature: passed"
@@ -103,7 +118,7 @@ jobs:
       - name: Upload debug APK and install report
         uses: actions/upload-artifact@v4
         with:
-          name: NovaSpace-arm64-debug-install-fix
+          name: NovaSpace-arm64-debug-android13-plus
           path: |
             app/build/outputs/apk/debug/app-debug.apk
             app/build/reports/install-check.txt
