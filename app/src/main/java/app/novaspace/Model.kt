@@ -8,14 +8,19 @@ data class AppInfo(val pkg: String, val label: String, val icon: Drawable)
 
 /** Keeps the launcher list and the optional user-selected shared-storage area. */
 class AppStore(ctx: Context) {
-    private val sp = ctx.getSharedPreferences("space_apps", Context.MODE_PRIVATE)
-    val storage = GameStorageManager(ctx)
+    private val context = ctx.applicationContext
+    private val sp = context.getSharedPreferences("space_apps", Context.MODE_PRIVATE)
+    val storage = GameStorageManager(context)
+    private val isolatedStorage = IsolatedStorage()
 
     private fun read(): Set<String> = HashSet(sp.getStringSet("pkgs", emptySet()) ?: emptySet())
     fun all(): List<String> = read().sorted()
 
     fun add(pkg: String) {
-        storage.ensureGame(pkg)
+        val app = context as? NovaApp
+        check(app?.isBlackBoxReady == true) { "NovaSpace virtual engine is not ready yet." }
+        isolatedStorage.ensureGame(pkg, 0)
+        if (storage.hasPublicStorage()) storage.ensureGame(pkg)
         sp.edit().putStringSet("pkgs", read() + pkg).apply()
     }
 
