@@ -46,8 +46,6 @@ class MainActivity : AppCompatActivity() {
             showAddedAppPermissionPrompt(selectedPkg)
         }
     }
-    private var pendingInstallUri: Uri? = null
-    private var awaitingInstallPermission = false
     private val chooseApk = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             runCatching {
@@ -95,15 +93,6 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         refresh()
-        if (awaitingInstallPermission) {
-            awaitingInstallPermission = false
-            if (Build.VERSION.SDK_INT < 26 || packageManager.canRequestPackageInstalls()) {
-                pendingInstallUri?.let { installSelectedApk(it) }
-            } else {
-                pendingInstallUri = null
-                Toast.makeText(this, R.string.install_permission_denied, Toast.LENGTH_LONG).show()
-            }
-        }
     }
 
     private fun reviewSelectedApk(uri: Uri) {
@@ -114,23 +103,7 @@ class MainActivity : AppCompatActivity() {
                     AlertDialog.Builder(this)
                         .setTitle(getString(R.string.apk_review_title, metadata.label))
                         .setMessage(metadata.summary())
-                        .setPositiveButton(R.string.install) { _, _ ->
-                            pendingInstallUri = uri
-                            if (Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
-                                awaitingInstallPermission = true
-                                val settings = Intent(
-                                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                                    Uri.parse("package:$packageName")
-                                )
-                                runCatching { startActivity(settings) }.onFailure {
-                                    awaitingInstallPermission = false
-                                    pendingInstallUri = null
-                                    Toast.makeText(this, R.string.install_permission_denied, Toast.LENGTH_LONG).show()
-                                }
-                            } else {
-                                installSelectedApk(uri)
-                            }
-                        }
+                        .setPositiveButton(R.string.install) { _, _ -> installSelectedApk(uri) }
                         .setNegativeButton(R.string.cancel, null)
                         .show()
                 }
@@ -146,19 +119,27 @@ class MainActivity : AppCompatActivity() {
         io.execute {
             try {
                 val metadata = PackageInstallManager.inspect(this, uri)
-                PackageInstallManager.install(this, uri, metadata)
+                if (!engine.installApk(uri, metadata.packageName)) {
+                    throw IllegalStateException("BlackBox could not install this APK in the guest space.")
+                }
+                store.add(metadata.packageName)
                 runOnUiThread {
-                    pendingInstallUri = null
-                    Toast.makeText(this, R.string.install_submitted, Toast.LENGTH_LONG).show()
+                    refresh()
+                    Toast.makeText(this, R.string.guest_install_success, Toast.LENGTH_LONG).show()
                 }
             } catch (error: Exception) {
+                (application as? NovaApp)?.recordDiagnostic(
+                    "GUEST_APK_INSTALL_FAILED",
+                    "uri=$uri",
+                    error
+                )
                 runOnUiThread {
-                    pendingInstallUri = null
                     Toast.makeText(this, getString(R.string.apk_install_failed, error.message ?: "unknown error"), Toast.LENGTH_LONG).show()
                 }
             }
         }
     }
+
     override fun onDestroy() { super.onDestroy(); io.shutdown() }
 
     private fun createNotificationChannel() {
