@@ -14,7 +14,7 @@ Build configuration
 - JDK 17, Gradle 8.13, Android Gradle Plugin 8.13.2.
 - compileSdk 36, targetSdk 28, minSdk 24.
 - NDK 29.0.13846066, arm64-v8a only.
-- Bcore's upstream Java 21 compile setting is overridden to Java 17 by the root build.
+- Bcore's checked-in Java 21 compile setting is overridden to Java 17 by the root build.
 - Bcore's downloadGapps task is disabled; the build does not automatically download
   third-party Google-services APKs.
 - Bcore's upstream manifest lists hundreds of permissions, including sensitive and
@@ -27,6 +27,8 @@ Runtime integration
 - EngineProviderRegistry registers BlackBoxEngineProvider in NovaApp.
 - BlackBoxEngineProvider installs a selected host-installed package into BlackBox
   virtual user 0 when needed, then calls launchApk() for the guest copy.
+- APK imports are installed directly with BlackBoxCore.installPackageAsUser(Uri, 0);
+  they are not installed into the Android host profile.
 - IsolatedStorage provisions directories using BlackBox BEnvironment's private and
   virtual-external roots. BlackBox's own storage/file hooks resolve guest paths to
   these roots; this is separate from the optional SAF public folder managed by
@@ -41,8 +43,15 @@ Vanta cleanup
   Vanta manifest with unrelated components and sensitive permissions.
 
 Validation status
-- The configuration-only build passed before BlackBox was linked.
-- The BlackBox-integrated build must pass GitHub Actions before this integration
-  can be considered build-verified.
-- A successful compile does not prove that every guest app or game runs correctly.
-  Device tests are required for install, launch, file I/O, native libraries and crashes.
+- GitHub Actions run 50361603588 completed successfully on commit
+  56f57be1b1f1eeda10afc2f87edeb4dea22d981d.
+- The resulting APK contains BlackBoxCore, BlackBoxEngineProvider, IsolatedStorage,
+  BEnvironment and libblackbox.so. The only packaged native ABI is arm64-v8a.
+- Build success verifies compilation and packaging, not runtime compatibility with
+  every guest application. Device testing is still required.
+
+Staged device test
+1. Install the debug APK and import a simple, non-game APK into NovaSpace.
+2. Start the guest copy and check install, launch, and basic file read/write.
+3. If it closes or fails, export/share the app-private filesDir/space.log.
+4. Only after the simple app passes, repeat with one game and inspect each crash.
