@@ -36,8 +36,8 @@ jobs:
             "build-tools;36.1.0" \
             "ndk;29.0.13846066"
 
-      # GitHub-hosted runners are disposable. Cache one debug keystore so every
-      # CI build has the same signing identity and can upgrade the previous APK.
+      # Keep the same signing certificate between builds so a new APK can
+      # replace an earlier NovaSpace install without a signature conflict.
       - name: Restore stable debug signing key
         uses: actions/cache@v4
         with:
@@ -65,18 +65,47 @@ jobs:
       - name: Build debug APK
         run: gradle :app:assembleDebug --stacktrace
 
-      - name: Verify APK structure, alignment, package and signature
+      - name: Verify install compatibility and write report
+        shell: bash
         run: |
+          set -euo pipefail
           APK="app/build/outputs/apk/debug/app-debug.apk"
+          TOOLS="$ANDROID_HOME/build-tools/36.1.0"
           test -s "$APK"
-          "$ANDROID_HOME/build-tools/36.1.0/zipalign" -c -v 4 "$APK"
-          "$ANDROID_HOME/build-tools/36.1.0/apksigner" verify --verbose --print-certs "$APK"
-          "$ANDROID_HOME/build-tools/36.1.0/aapt" dump badging "$APK" | head -n 8
+          "$TOOLS/zipalign" -c -v 4 "$APK"
 
-      - name: Upload debug APK
+          VERIFY="$("$TOOLS/apksigner" verify --verbose --print-certs "$APK" 2>&1)"
+          printf '%s\n' "$VERIFY"
+          grep -Fq "Verified using v1 scheme (JAR signing): true" <<< "$VERIFY"
+          grep -Fq "Verified using v2 scheme (APK Signature Scheme v2): true" <<< "$VERIFY"
+
+          BADGING="$("$TOOLS/aapt" dump badging "$APK")"
+          printf '%s\n' "$BADGING" | head -n 12
+          grep -Fq "package: name='app.novaspace' versionCode='3'" <<< "$BADGING"
+          grep -Fq "sdkVersion:'24'" <<< "$BADGING"
+          grep -Fq "targetSdkVersion:'28'" <<< "$BADGING"
+          grep -Fq "native-code: 'arm64-v8a'" <<< "$BADGING"
+
+          mkdir -p app/build/reports
+          {
+            echo "APK: $APK"
+            echo "Package: app.novaspace"
+            echo "Version: 3 (1.1.1-install-fix)"
+            echo "Minimum Android API: 24"
+            echo "Target Android API: 28"
+            echo "Native ABI: arm64-v8a"
+            echo "ZIP alignment: passed"
+            echo "APK v1 signature: passed"
+            echo "APK v2 signature: passed"
+            echo "$VERIFY"
+          } > app/build/reports/install-check.txt
+
+      - name: Upload debug APK and install report
         uses: actions/upload-artifact@v4
         with:
-          name: NovaSpace-arm64-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: NovaSpace-arm64-debug-install-fix
+          path: |
+            app/build/outputs/apk/debug/app-debug.apk
+            app/build/reports/install-check.txt
           if-no-files-found: error
           retention-days: 14
