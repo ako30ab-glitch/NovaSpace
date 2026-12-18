@@ -7,7 +7,7 @@ import app.novaspace.storage.GameStorageManager
 
 data class AppInfo(val pkg: String, val label: String, val icon: Drawable)
 
-/** Keeps the list of added apps and provisions private storage for each app. */
+/** Keeps the list of added apps and provisions each app in the user-selected public storage tree. */
 class AppStore(ctx: Context) {
     private val sp = ctx.getSharedPreferences("space_apps", Context.MODE_PRIVATE)
     val storage = GameStorageManager(ctx)
