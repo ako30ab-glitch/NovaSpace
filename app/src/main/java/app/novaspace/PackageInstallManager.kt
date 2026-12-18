@@ -73,7 +73,7 @@ object PackageInstallManager {
     fun install(context: Context, uri: Uri, metadata: ApkMetadata) {
         val installer = context.packageManager.packageInstaller
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
-            .setAppPackageName(metadata.packageName)
+        params.setAppPackageName(metadata.packageName)
         val sessionId = installer.createSession(params)
         try {
             installer.openSession(sessionId).use { session ->
