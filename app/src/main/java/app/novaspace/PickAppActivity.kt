@@ -27,18 +27,29 @@ class PickAppActivity : AppCompatActivity() {
         setContentView(R.layout.activity_pick)
         val store = AppStore(this)
         adapter = PickAdapter { selected ->
-            runCatching { store.add(selected.pkg) }
-                .onSuccess {
-                    setResult(RESULT_OK, Intent().putExtra(EXTRA_SELECTED_PKG, selected.pkg))
-                    finish()
+            io.execute {
+                try {
+                    (application as NovaApp).engineProvider.installHostApp(selected.pkg)
+                    store.add(selected.pkg)
+                    runOnUiThread {
+                        setResult(RESULT_OK, Intent().putExtra(EXTRA_SELECTED_PKG, selected.pkg))
+                        finish()
+                    }
+                } catch (error: Exception) {
+                    (application as? NovaApp)?.recordDiagnostic(
+                        "PICKER_GUEST_INSTALL_FAILED",
+                        "package=${selected.pkg}",
+                        error
+                    )
+                    runOnUiThread {
+                        Toast.makeText(
+                            this,
+                            error.message ?: getString(R.string.launch_failed),
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
                 }
-                .onFailure { error ->
-                    Toast.makeText(
-                        this,
-                        error.message ?: getString(R.string.launch_failed),
-                        Toast.LENGTH_LONG
-                    ).show()
-                }
+            }
         }
 
         val rv = findViewById<RecyclerView>(R.id.list)
