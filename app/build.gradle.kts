@@ -9,10 +9,12 @@ android {
 
     defaultConfig {
         applicationId = "app.novaspace"
-        minSdk = 24
-        targetSdk = 28
-        versionCode = 3
-        versionName = "1.1.1-install-fix"
+        // Android 13+; POCO X7 ships with Android 14.
+        minSdk = 33
+        // Keep the host app target at Android 14 for the first compatibility pass.
+        targetSdk = 34
+        versionCode = 4
+        versionName = "1.1.2-android13-plus"
         ndk {
             abiFilters += "arm64-v8a"
         }
@@ -20,9 +22,6 @@ android {
 
     ndkVersion = "29.0.13846066"
 
-    // Sign debug APKs with both legacy JAR/v1 and modern APK/v2 schemes.
-    // This improves compatibility with Android package installers while
-    // retaining the same cached debug certificate for in-place upgrades.
     signingConfigs {
         getByName("debug") {
             enableV1Signing = true
