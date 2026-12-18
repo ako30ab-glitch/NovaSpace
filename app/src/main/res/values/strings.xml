@@ -21,6 +21,7 @@
     <string name="shortcut">Add shortcut to home screen</string>
     <string name="app_permissions">Open app permissions</string>
     <string name="menu_install_apk">Install APK</string>
+    <string name="package_information">Package information</string>
     <string name="install">Install</string>
     <string name="apk_review_title">Review %1$s</string>
     <string name="apk_inspection_failed">Could not inspect APK: %1$s</string>
