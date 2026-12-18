@@ -2,6 +2,7 @@ package app.novaspace
 
 import android.content.Context
 import android.graphics.drawable.Drawable
+import android.net.Uri
 import app.novaspace.storage.GameStorageManager
 
 data class AppInfo(val pkg: String, val label: String, val icon: Drawable)
@@ -32,6 +33,7 @@ class AppStore(ctx: Context) {
 /** Contract used by the launcher; implementations must run apps inside a guest engine. */
 interface EngineProvider {
     val badge: Int
+    fun installApk(apkUri: Uri, packageName: String): Boolean
     fun launch(pkg: String): Boolean
 }
 
@@ -40,6 +42,7 @@ typealias VirtualEngine = EngineProvider
 /** The former direct-launch adapter is retained only for explicit fallback testing. */
 class StubEngine(private val ctx: Context) : EngineProvider {
     override val badge = R.string.badge_linked
+    override fun installApk(apkUri: Uri, packageName: String): Boolean = false
     override fun launch(pkg: String): Boolean {
         val intent = ctx.packageManager.getLaunchIntentForPackage(pkg) ?: return false
         intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
