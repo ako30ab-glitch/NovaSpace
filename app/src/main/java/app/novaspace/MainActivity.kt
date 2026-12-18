@@ -9,6 +9,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Build
 import android.provider.Settings
 import android.view.LayoutInflater
 import android.view.View
@@ -18,6 +19,7 @@ import android.widget.PopupMenu
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
+import android.content.pm.PackageManager
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
@@ -46,6 +48,17 @@ class MainActivity : AppCompatActivity() {
             showAddedAppPermissionPrompt(selectedPkg)
         }
     }
+    private var pendingInstallUri: Uri? = null
+    private var awaitingInstallPermission = false
+    private val chooseApk = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching {
+                contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            reviewSelectedApk(uri)
+        }
+    }
+
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) Toast.makeText(this, "Nova Space notifications enabled.", Toast.LENGTH_SHORT).show()
         else openOwnNotificationSettings()
@@ -81,7 +94,73 @@ class MainActivity : AppCompatActivity() {
         launchApp(pkg)
     }
 
-    override fun onResume() { super.onResume(); refresh() }
+    override fun onResume() {
+        super.onResume()
+        refresh()
+        if (awaitingInstallPermission) {
+            awaitingInstallPermission = false
+            if (Build.VERSION.SDK_INT < 26 || packageManager.canRequestPackageInstalls()) {
+                pendingInstallUri?.let { installSelectedApk(it) }
+            } else {
+                pendingInstallUri = null
+                Toast.makeText(this, R.string.install_permission_denied, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    private fun reviewSelectedApk(uri: Uri) {
+        io.execute {
+            try {
+                val metadata = PackageInstallManager.inspect(this, uri)
+                runOnUiThread {
+                    AlertDialog.Builder(this)
+                        .setTitle(getString(R.string.apk_review_title, metadata.label))
+                        .setMessage(metadata.summary())
+                        .setPositiveButton(R.string.install) { _, _ ->
+                            pendingInstallUri = uri
+                            if (Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
+                                awaitingInstallPermission = true
+                                val settings = Intent(
+                                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                    Uri.parse("package:$packageName")
+                                )
+                                runCatching { startActivity(settings) }.onFailure {
+                                    awaitingInstallPermission = false
+                                    pendingInstallUri = null
+                                    Toast.makeText(this, R.string.install_permission_denied, Toast.LENGTH_LONG).show()
+                                }
+                            } else {
+                                installSelectedApk(uri)
+                            }
+                        }
+                        .setNegativeButton(R.string.cancel, null)
+                        .show()
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    Toast.makeText(this, getString(R.string.apk_inspection_failed, error.message ?: "unknown error"), Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    private fun installSelectedApk(uri: Uri) {
+        io.execute {
+            try {
+                val metadata = PackageInstallManager.inspect(this, uri)
+                PackageInstallManager.install(this, uri, metadata)
+                runOnUiThread {
+                    pendingInstallUri = null
+                    Toast.makeText(this, R.string.install_submitted, Toast.LENGTH_LONG).show()
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    pendingInstallUri = null
+                    Toast.makeText(this, getString(R.string.apk_install_failed, error.message ?: "unknown error"), Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
     override fun onDestroy() { super.onDestroy(); io.shutdown() }
 
     private fun createNotificationChannel() {
@@ -213,6 +292,7 @@ class MainActivity : AppCompatActivity() {
             menu.add(0, 1, 1, R.string.menu_clear)
             menu.add(0, 2, 2, R.string.menu_about)
             menu.add(0, 3, 3, R.string.menu_notifications)
+            menu.add(0, 4, 4, R.string.menu_install_apk)
             setOnMenuItemClickListener {
                 when (it.itemId) {
                     0 -> { prefs.edit().putBoolean("grid", !grid).apply(); applyMode(!grid) }
@@ -220,6 +300,7 @@ class MainActivity : AppCompatActivity() {
                     2 -> AlertDialog.Builder(this@MainActivity).setTitle(R.string.app_name)
                         .setMessage(R.string.about_text).setPositiveButton(android.R.string.ok, null).show()
                     3 -> requestNotificationAccess()
+                    4 -> chooseApk.launch(arrayOf("application/vnd.android.package-archive", "application/octet-stream"))
                 }
                 true
             }
