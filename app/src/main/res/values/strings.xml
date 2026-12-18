@@ -12,11 +12,14 @@
     <string name="search_hint">Search apps</string>
     <string name="menu_clear">Remove all</string>
     <string name="menu_about">About</string>
+    <string name="menu_notifications">Notification settings</string>
     <string name="confirm_remove">Remove %1$s from Nova Space?</string>
     <string name="launch_failed">Could not open this app.</string>
     <string name="about_text">Nova Space keeps your chosen apps in one tidy place. No cheats, no hidden code.</string>
     <string name="menu_grid">Grid view</string>
     <string name="menu_list">List view</string>
     <string name="shortcut">Add shortcut to home screen</string>
+    <string name="app_permissions">Open app permissions</string>
+    <string name="permission_settings_hint">Android controls this app’s permissions. Review the permissions and storage access on the next screen, then return to Nova Space.</string>
     <string name="shortcut_unsupported">Your launcher does not support shortcuts.</string>
 </resources>
