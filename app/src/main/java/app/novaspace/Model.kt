@@ -33,6 +33,7 @@ class AppStore(ctx: Context) {
 /** Contract used by the launcher; implementations must run apps inside a guest engine. */
 interface EngineProvider {
     val badge: Int
+    fun installHostApp(packageName: String): Boolean
     fun installApk(apkUri: Uri, packageName: String): Boolean
     fun launch(pkg: String): Boolean
 }
@@ -42,6 +43,7 @@ typealias VirtualEngine = EngineProvider
 /** The former direct-launch adapter is retained only for explicit fallback testing. */
 class StubEngine(private val ctx: Context) : EngineProvider {
     override val badge = R.string.badge_linked
+    override fun installHostApp(packageName: String): Boolean = false
     override fun installApk(apkUri: Uri, packageName: String): Boolean = false
     override fun launch(pkg: String): Boolean {
         val intent = ctx.packageManager.getLaunchIntentForPackage(pkg) ?: return false
