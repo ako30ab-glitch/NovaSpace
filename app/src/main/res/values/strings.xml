@@ -30,4 +30,5 @@
     <string name="install_permission_denied">Allow Nova Space to install APK files in Android settings, then try again.</string>
     <string name="permission_settings_hint">Android controls this app’s permissions. Review the permissions and storage access on the next screen, then return to Nova Space.</string>
     <string name="shortcut_unsupported">Your launcher does not support shortcuts.</string>
+    <string name="badge_virtual_engine">Virtual engine</string>
 </resources>
