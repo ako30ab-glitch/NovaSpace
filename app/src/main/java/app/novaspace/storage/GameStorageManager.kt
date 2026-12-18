@@ -36,15 +36,25 @@ class GameStorageManager(context: Context) {
         requireValidPackage(packageName)
         ensureDirectory(storageRoot)
 
-        listOf("Alarms", "DCIM", "Documents", "Download", "Movies", "Music",
-            "Notifications", "Pictures", "Podcasts", "Ringtones").forEach {
-            ensureDirectory(File(storageRoot, it))
-        }
+        // Create the complete shared-storage skeleton first, including the
+        // Android category roots. mkdirs() is not relied on implicitly here:
+        // each required parent is validated as a directory.
+        listOf(
+            "Alarms", "DCIM", "Documents", "Download", "Movies", "Music",
+            "Notifications", "Pictures", "Podcasts", "Ringtones"
+        ).forEach { ensureDirectory(File(storageRoot, it)) }
 
         val androidRoot = File(storageRoot, "Android")
-        val dataRoot = safeChild(androidRoot, "data", packageName)
-        val obbRoot = safeChild(androidRoot, "obb", packageName)
-        val mediaRoot = safeChild(androidRoot, "media", packageName)
+        ensureDirectory(androidRoot)
+        val androidDataRoot = File(androidRoot, "data")
+        val androidObbRoot = File(androidRoot, "obb")
+        val androidMediaRoot = File(androidRoot, "media")
+        listOf(androidDataRoot, androidObbRoot, androidMediaRoot).forEach(::ensureDirectory)
+
+        // Package-specific directories are isolated by the exact Android package name.
+        val dataRoot = safeChild(androidDataRoot, packageName)
+        val obbRoot = safeChild(androidObbRoot, packageName)
+        val mediaRoot = safeChild(androidMediaRoot, packageName)
 
         val cache = File(dataRoot, "cache")
         val files = File(dataRoot, "files")
