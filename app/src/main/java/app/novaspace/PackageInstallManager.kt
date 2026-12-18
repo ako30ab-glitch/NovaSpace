@@ -35,7 +35,45 @@ data class ApkMetadata(
  * Inspects an APK selected through the Storage Access Framework and installs it
  * through Android PackageInstaller. Android still controls confirmation and policy.
  */
+data class InstalledPackageMetadata(
+    val packageName: String,
+    val label: String,
+    val versionName: String?,
+    val versionCode: Long,
+    val minSdk: Int,
+    val targetSdk: Int,
+    val firstInstallTime: Long,
+    val lastUpdateTime: Long,
+    val requestedPermissions: List<String>
+)
+
 object PackageInstallManager {
+    fun installedDetails(context: Context, packageName: String): InstalledPackageMetadata {
+        val pm = context.packageManager
+        val flags = PackageManager.GET_PERMISSIONS
+        val info = if (Build.VERSION.SDK_INT >= 33) {
+            pm.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(flags.toLong()))
+        } else {
+            @Suppress("DEPRECATION")
+            pm.getPackageInfo(packageName, flags)
+        }
+        val app = requireNotNull(info.applicationInfo) { "Installed package metadata is missing." }
+        return InstalledPackageMetadata(
+            packageName = info.packageName,
+            label = pm.getApplicationLabel(app).toString(),
+            versionName = info.versionName,
+            versionCode = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else {
+                @Suppress("DEPRECATION")
+                info.versionCode.toLong()
+            },
+            minSdk = app.minSdkVersion,
+            targetSdk = app.targetSdkVersion,
+            firstInstallTime = info.firstInstallTime,
+            lastUpdateTime = info.lastUpdateTime,
+            requestedPermissions = info.requestedPermissions?.toList() ?: emptyList()
+        )
+    }
+
     fun inspect(context: Context, uri: Uri): ApkMetadata {
         val temp = File.createTempFile("novaspace-inspect-", ".apk", context.cacheDir)
         try {
