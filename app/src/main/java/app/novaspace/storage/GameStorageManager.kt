@@ -2,77 +2,88 @@ package app.novaspace.storage
 
 import android.content.Context
 import android.net.Uri
-import java.io.File
-import java.io.FileOutputStream
+import android.provider.DocumentsContract
+import androidx.documentfile.provider.DocumentFile
 import java.io.IOException
 
 /**
- * Creates the Android-like shared-storage layout inside NovaSpace's private sandbox:
- * files/Storage/0/Android/{data,obb,media}/<package>.
+ * Provisions game folders in a user-selected PUBLIC shared-storage directory.
+ * The user selects a NovaSpace folder (recommended: Documents/NovaSpace).
+ * The resulting layout is <selected folder>/files/Storage/0/...
  *
- * This is a managed directory tree, not an OS-level mount or automatic redirection
- * of a real guest process. Real redirection requires the guest runtime.
+ * SAF grants access only to the selected tree. Android still restricts access
+ * to other apps' real Android/data and Android/obb directories; these are
+ * NovaSpace-managed public folders, not mounts or redirection for a guest process.
  */
-class GameStorageManager(context: Context) {
-    private val storageRoot = File(context.filesDir, "Storage/0").canonicalFile
+class GameStorageManager(private val context: Context) {
+    private val prefs = context.getSharedPreferences("public_storage", Context.MODE_PRIVATE)
     private val resolver = context.contentResolver
 
     data class GamePaths(
-        val root: File,
-        val dataRoot: File,
-        val obb: File,
-        val media: File,
-        val cache: File,
-        val files: File,
-        val downloads: File,
-        val maps: File,
-        val updates: File,
-        val temp: File,
-        val settings: File,
-        val logs: File
+        val root: DocumentFile,
+        val dataRoot: DocumentFile,
+        val obb: DocumentFile,
+        val media: DocumentFile,
+        val cache: DocumentFile,
+        val files: DocumentFile,
+        val downloads: DocumentFile,
+        val maps: DocumentFile,
+        val updates: DocumentFile,
+        val temp: DocumentFile,
+        val settings: DocumentFile,
+        val logs: DocumentFile
     )
+
+    fun hasPublicStorage(): Boolean = prefs.getString(KEY_TREE_URI, null) != null
+
+    fun setPublicStorageTree(uri: Uri) {
+        val root = DocumentFile.fromTreeUri(context, uri)
+            ?: throw IOException("Selected public folder cannot be opened")
+        if (!root.isDirectory || !root.canWrite()) throw IOException("Selected folder is not writable")
+        prefs.edit().putString(KEY_TREE_URI, uri.toString()).apply()
+    }
+
+    fun publicStorageUri(): Uri? = prefs.getString(KEY_TREE_URI, null)?.let(Uri::parse)
 
     fun ensureGame(packageName: String): GamePaths {
         requireValidPackage(packageName)
-        ensureDirectory(storageRoot)
+        val treeUri = publicStorageUri()
+            ?: throw IOException("Choose a public NovaSpace folder first")
+        val selected = DocumentFile.fromTreeUri(context, treeUri)
+            ?: throw IOException("Public storage permission is no longer available")
 
-        // Create the complete shared-storage skeleton first, including the
-        // Android category roots. mkdirs() is not relied on implicitly here:
-        // each required parent is validated as a directory.
-        listOf(
-            "Alarms", "DCIM", "Documents", "Download", "Movies", "Music",
-            "Notifications", "Pictures", "Podcasts", "Ringtones"
-        ).forEach { ensureDirectory(File(storageRoot, it)) }
+        // Exact requested relative layout: files/Storage/0/
+        val filesRoot = directory(selected, "files")
+        val storage = directory(filesRoot, "Storage")
+        val storageRoot = directory(storage, "0")
 
-        val androidRoot = File(storageRoot, "Android")
-        ensureDirectory(androidRoot)
-        val androidDataRoot = File(androidRoot, "data")
-        val androidObbRoot = File(androidRoot, "obb")
-        val androidMediaRoot = File(androidRoot, "media")
-        listOf(androidDataRoot, androidObbRoot, androidMediaRoot).forEach(::ensureDirectory)
+        listOf("Alarms", "DCIM", "Documents", "Download", "Movies", "Music",
+            "Notifications", "Pictures", "Podcasts", "Ringtones").forEach {
+            directory(storageRoot, it)
+        }
 
-        // Package-specific directories are isolated by the exact Android package name.
-        val dataRoot = safeChild(androidDataRoot, packageName)
-        val obbRoot = safeChild(androidObbRoot, packageName)
-        val mediaRoot = safeChild(androidMediaRoot, packageName)
+        val androidRoot = directory(storageRoot, "Android")
+        val androidDataRoot = directory(androidRoot, "data")
+        val androidObbRoot = directory(androidRoot, "obb")
+        val androidMediaRoot = directory(androidRoot, "media")
 
-        val cache = File(dataRoot, "cache")
-        val files = File(dataRoot, "files")
-        val downloads = File(files, "Download")
-        val maps = File(files, "maps")
-        val updates = File(files, "updates")
-        val temp = File(cache, "temp")
-        val settings = File(files, "settings")
-        val logs = File(files, "logs")
+        val dataRoot = directory(androidDataRoot, packageName)
+        val obbRoot = directory(androidObbRoot, packageName)
+        val mediaRoot = directory(androidMediaRoot, packageName)
+        val cache = directory(dataRoot, "cache")
+        val gameFiles = directory(dataRoot, "files")
+        val downloads = directory(gameFiles, "Download")
+        val maps = directory(gameFiles, "maps")
+        val updates = directory(gameFiles, "updates")
+        val temp = directory(cache, "temp")
+        val settings = directory(gameFiles, "settings")
+        val logs = directory(gameFiles, "logs")
 
-        listOf(dataRoot, obbRoot, mediaRoot, cache, files, downloads, maps,
-            updates, temp, settings, logs).forEach(::ensureDirectory)
-
-        return GamePaths(storageRoot, dataRoot, obbRoot, mediaRoot, cache, files,
-            downloads, maps, updates, temp, settings, logs)
+        return GamePaths(storageRoot, dataRoot, obbRoot, mediaRoot, cache,
+            gameFiles, downloads, maps, updates, temp, settings, logs)
     }
 
-    fun importFile(packageName: String, source: Uri, area: Area, displayName: String): File {
+    fun importFile(packageName: String, source: Uri, area: Area, displayName: String): Uri {
         val paths = ensureGame(packageName)
         val base = when (area) {
             Area.OBB -> paths.obb
@@ -82,37 +93,32 @@ class GameStorageManager(context: Context) {
             Area.UPDATES -> paths.updates
             Area.FILES -> paths.files
         }
-        val safeName = safeFileName(displayName)
-        val destination = File(base, safeName).canonicalFile
-        requireDirectChild(base, destination)
-        val temporary = File(base, ".$safeName.part").canonicalFile
-        requireDirectChild(base, temporary)
-
+        val name = safeFileName(displayName)
+        base.findFile(name)?.let { if (!it.delete()) throw IOException("Cannot replace existing file") }
+        val destination = base.createFile("application/octet-stream", name)
+            ?: throw IOException("Cannot create destination file")
         try {
             val input = resolver.openInputStream(source) ?: throw IOException("Cannot open selected file")
             input.use { src ->
-                FileOutputStream(temporary).use { dst ->
+                resolver.openOutputStream(destination.uri, "w")?.use { dst ->
                     src.copyTo(dst)
-                    dst.fd.sync()
-                }
+                    dst.flush()
+                } ?: throw IOException("Cannot write destination file")
             }
-            if (destination.exists() && !destination.delete()) throw IOException("Cannot replace existing file")
-            if (!temporary.renameTo(destination)) throw IOException("Cannot finalize imported file")
-            return destination
+            return destination.uri
         } catch (error: Exception) {
-            temporary.delete()
+            destination.delete()
             throw error
         }
     }
 
-    /** Removes transient cache/temp contents only; preserves data, OBB and media. */
     fun clearTransient(packageName: String) {
-        val paths = ensureGame(packageName)
-        clearChildren(paths.cache)
-        ensureDirectory(paths.temp)
+        val cache = ensureGame(packageName).cache
+        cache.listFiles().forEach { child -> child.delete() }
+        directory(cache, "temp")
     }
 
-    fun listFiles(packageName: String, area: Area): List<File> {
+    fun listFiles(packageName: String, area: Area): List<DocumentFile> {
         val paths = ensureGame(packageName)
         val dir = when (area) {
             Area.OBB -> paths.obb
@@ -122,33 +128,20 @@ class GameStorageManager(context: Context) {
             Area.UPDATES -> paths.updates
             Area.FILES -> paths.files
         }
-        return dir.listFiles()?.filter { it.isFile }?.sortedBy { it.name } ?: emptyList()
+        return dir.listFiles().filter { it.isFile }.sortedBy { it.name ?: "" }
     }
 
     enum class Area { OBB, MEDIA, DOWNLOADS, MAPS, UPDATES, FILES }
 
-    private fun safeChild(parent: File, vararg segments: String): File {
-        var current = parent
-        segments.forEach { segment ->
-            require(segment.isNotBlank() && segment != "." && segment != ".." &&
-                !segment.contains('/') && !segment.contains('\\')) { "Invalid path segment" }
-            current = File(current, segment)
+    private fun directory(parent: DocumentFile, name: String): DocumentFile {
+        require(name.isNotBlank() && name != "." && name != ".." &&
+            !name.contains('/') && !name.contains('\\')) { "Invalid directory name" }
+        val existing = parent.findFile(name)
+        if (existing != null) {
+            if (!existing.isDirectory) throw IOException("A file blocks required directory: $name")
+            return existing
         }
-        return current.canonicalFile.also(::requireInsideStorage)
-    }
-
-    private fun ensureDirectory(dir: File) {
-        val canonical = dir.canonicalFile
-        requireInsideStorage(canonical)
-        if (!canonical.exists() && !canonical.mkdirs()) throw IOException("Cannot create directory: $canonical")
-        if (!canonical.isDirectory) throw IOException("Storage path is not a directory: $canonical")
-        requireInsideStorage(canonical)
-    }
-
-    private fun clearChildren(dir: File) {
-        dir.listFiles()?.forEach { child ->
-            if (child.isDirectory) child.deleteRecursively() else child.delete()
-        }
+        return parent.createDirectory(name) ?: throw IOException("Cannot create public directory: $name")
     }
 
     private fun requireValidPackage(value: String) {
@@ -167,17 +160,5 @@ class GameStorageManager(context: Context) {
         return name
     }
 
-    private fun requireDirectChild(parent: File, child: File) {
-        if (child.parentFile?.canonicalFile != parent.canonicalFile) {
-            throw SecurityException("Destination escaped package directory")
-        }
-        requireInsideStorage(child)
-    }
-
-    private fun requireInsideStorage(file: File) {
-        val prefix = storageRoot.path + File.separator
-        if (file != storageRoot && !file.path.startsWith(prefix)) {
-            throw SecurityException("Storage path escaped NovaSpace Storage/0")
-        }
-    }
+    companion object { private const val KEY_TREE_URI = "tree_uri" }
 }
