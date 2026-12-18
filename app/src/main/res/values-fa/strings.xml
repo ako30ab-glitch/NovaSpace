@@ -20,4 +20,5 @@
     <string name="shortcut">افزودن میان‌بر به صفحه‌ی اصلی</string>
     <string name="shortcut_unsupported">لانچر شما از میان‌بر پشتیبانی نمی‌کند.</string>
     <string name="badge_virtual_engine">موتور مجازی</string>
+    <string name="guest_install_success">برنامه در فضای مجازی NovaSpace نصب شد.</string>
 </resources>
