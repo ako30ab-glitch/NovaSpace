@@ -254,7 +254,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun confirmRemove(a: AppInfo) {
         AlertDialog.Builder(this)
-            .setMessage(getString(R.string.confirm_remove, a.label))
+            .setTitle(R.string.remove)
+            .setMessage(getString(R.string.confirm_remove, a.label) +
+                "\n\nOnly the NovaSpace home-screen entry will be removed. The guest installation and its data will be kept.")
             .setPositiveButton(R.string.remove) { _, _ -> store.remove(a.pkg); refresh() }
             .setNegativeButton(R.string.cancel, null)
             .show()
@@ -285,15 +287,15 @@ class MainActivity : AppCompatActivity() {
                 val details = PackageInstallManager.installedDetails(this, a.pkg)
                 val message = buildString {
                     append("Package: ").append(details.packageName)
-                    append("\\nVersion: ").append(details.versionName ?: "unknown")
-                    append("\\nVersion code: ").append(details.versionCode)
-                    append("\\nMinimum Android API: ").append(details.minSdk)
-                    append("\\nTarget Android API: ").append(details.targetSdk)
-                    append("\\nFirst installed: ").append(java.text.DateFormat.getDateTimeInstance().format(java.util.Date(details.firstInstallTime)))
-                    append("\\nLast updated: ").append(java.text.DateFormat.getDateTimeInstance().format(java.util.Date(details.lastUpdateTime)))
-                    append("\\nRequested permissions: ").append(details.requestedPermissions.size)
-                    details.requestedPermissions.take(10).forEach { append("\\n• ").append(it) }
-                    if (details.requestedPermissions.size > 10) append("\\n… and ").append(details.requestedPermissions.size - 10).append(" more")
+                    append("\nVersion: ").append(details.versionName ?: "unknown")
+                    append("\nVersion code: ").append(details.versionCode)
+                    append("\nMinimum Android API: ").append(details.minSdk)
+                    append("\nTarget Android API: ").append(details.targetSdk)
+                    append("\nFirst installed: ").append(java.text.DateFormat.getDateTimeInstance().format(java.util.Date(details.firstInstallTime)))
+                    append("\nLast updated: ").append(java.text.DateFormat.getDateTimeInstance().format(java.util.Date(details.lastUpdateTime)))
+                    append("\nRequested permissions: ").append(details.requestedPermissions.size)
+                    details.requestedPermissions.take(10).forEach { append("\n• ").append(it) }
+                    if (details.requestedPermissions.size > 10) append("\n… and ").append(details.requestedPermissions.size - 10).append(" more")
                 }
                 runOnUiThread {
                     AlertDialog.Builder(this).setTitle(details.label).setMessage(message)
@@ -330,7 +332,7 @@ class MainActivity : AppCompatActivity() {
             setOnMenuItemClickListener {
                 when (it.itemId) {
                     0 -> { prefs.edit().putBoolean("grid", !grid).apply(); applyMode(!grid) }
-                    1 -> { store.clear(); refresh() }
+                    1 -> confirmClearLauncherList()
                     2 -> AlertDialog.Builder(this@MainActivity).setTitle(R.string.app_name)
                         .setMessage(R.string.about_text).setPositiveButton(android.R.string.ok, null).show()
                     3 -> requestNotificationAccess()
@@ -340,6 +342,15 @@ class MainActivity : AppCompatActivity() {
             }
             show()
         }
+    }
+
+    private fun confirmClearLauncherList() {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.menu_clear)
+            .setMessage("Remove all apps from the NovaSpace home screen? Guest installations and their data will remain stored.")
+            .setPositiveButton(R.string.remove) { _, _ -> store.clear(); refresh() }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
     }
 
     companion object {
