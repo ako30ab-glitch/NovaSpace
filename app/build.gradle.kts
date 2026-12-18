@@ -11,8 +11,8 @@ android {
         applicationId = "app.novaspace"
         minSdk = 24
         targetSdk = 28
-        versionCode = 2
-        versionName = "1.1-engine-foundation"
+        versionCode = 3
+        versionName = "1.1.1-install-fix"
         ndk {
             abiFilters += "arm64-v8a"
         }
@@ -20,7 +20,20 @@ android {
 
     ndkVersion = "29.0.13846066"
 
+    // Sign debug APKs with both legacy JAR/v1 and modern APK/v2 schemes.
+    // This improves compatibility with Android package installers while
+    // retaining the same cached debug certificate for in-place upgrades.
+    signingConfigs {
+        getByName("debug") {
+            enableV1Signing = true
+            enableV2Signing = true
+        }
+    }
+
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("debug")
+        }
         release { isMinifyEnabled = false }
     }
 
