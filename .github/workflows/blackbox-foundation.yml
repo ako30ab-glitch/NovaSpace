@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - integration/blackbox-foundation
+      - feature/virtual-space-full-permanent
   workflow_dispatch:
 
 permissions:
