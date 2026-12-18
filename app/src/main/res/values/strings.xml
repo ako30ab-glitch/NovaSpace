@@ -20,6 +20,13 @@
     <string name="menu_list">List view</string>
     <string name="shortcut">Add shortcut to home screen</string>
     <string name="app_permissions">Open app permissions</string>
+    <string name="menu_install_apk">Install APK</string>
+    <string name="install">Install</string>
+    <string name="apk_review_title">Review %1$s</string>
+    <string name="apk_inspection_failed">Could not inspect APK: %1$s</string>
+    <string name="apk_install_failed">Could not start installation: %1$s</string>
+    <string name="install_submitted">Installation request sent to Android Package Installer.</string>
+    <string name="install_permission_denied">Allow Nova Space to install APK files in Android settings, then try again.</string>
     <string name="permission_settings_hint">Android controls this app’s permissions. Review the permissions and storage access on the next screen, then return to Nova Space.</string>
     <string name="shortcut_unsupported">Your launcher does not support shortcuts.</string>
 </resources>
