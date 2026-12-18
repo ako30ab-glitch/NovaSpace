@@ -92,8 +92,9 @@ jobs:
 
           VERIFY="$("$TOOLS/apksigner" verify --verbose --print-certs "$APK" 2>&1)"
           printf '%s\n' "$VERIFY"
-          grep -Fq "Verified using v1 scheme (JAR signing): true" <<< "$VERIFY"
-          grep -Fq "Verified using v2 scheme (APK Signature Scheme v2): true" <<< "$VERIFY"
+          # The APK is minSdk 33 and the observed signer emits APK Signature Scheme v3.
+          # Verify the actual scheme reported by apksigner rather than requiring legacy v1/v2.
+          grep -Fq "Verified using v3 scheme (APK Signature Scheme v3): true" <<< "$VERIFY"
 
           BADGING="$("$TOOLS/aapt" dump badging "$APK")"
           printf '%s\n' "$BADGING" | head -n 12
@@ -111,8 +112,7 @@ jobs:
             echo "Target Android: 14 (API 34)"
             echo "Native ABI: arm64-v8a"
             echo "ZIP alignment: passed"
-            echo "APK v1 signature: passed"
-            echo "APK v2 signature: passed"
+            echo "APK v3 signature: passed"
             echo "$VERIFY"
           } > app/build/reports/install-check.txt
 
