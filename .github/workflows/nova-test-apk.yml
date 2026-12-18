@@ -28,6 +28,10 @@ jobs:
           # Keep newer branch commits (including APK manager updates); add only
           # source files that are not already present in the checked-out branch.
           cp -an /tmp/novaspace-overlay/. .
+          # The overlay also carries an obsolete, unused EngineAdapter that references
+          # a removed DirectEngine and missing badge_engine resource. MainActivity
+          # uses StubEngine from Model.kt, so exclude only this stale adapter.
+          rm -f app/src/main/java/app/novaspace/EngineAdapter.kt
           rm -rf /tmp/novaspace-overlay .build
           rm -f app/src/main/jniLibs/arm64-v8a/libvanta_string_vault.so
           rmdir app/src/main/jniLibs/arm64-v8a app/src/main/jniLibs 2>/dev/null || true
