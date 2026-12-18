@@ -258,7 +258,8 @@ class MainActivity : AppCompatActivity() {
         val options = arrayOf(
             getString(R.string.shortcut),
             getString(R.string.app_permissions),
-            getString(R.string.remove)
+            getString(R.string.remove),
+            getString(R.string.package_information)
         )
         AlertDialog.Builder(this)
             .setTitle(a.label)
@@ -267,8 +268,37 @@ class MainActivity : AppCompatActivity() {
                     0 -> pinShortcut(a)
                     1 -> openGamePermissionSettings(a)
                     2 -> confirmRemove(a)
+                    3 -> showPackageInformation(a)
                 }
             }.show()
+    }
+
+    private fun showPackageInformation(a: AppInfo) {
+        io.execute {
+            try {
+                val details = PackageInstallManager.installedDetails(this, a.pkg)
+                val message = buildString {
+                    append("Package: ").append(details.packageName)
+                    append("\\nVersion: ").append(details.versionName ?: "unknown")
+                    append("\\nVersion code: ").append(details.versionCode)
+                    append("\\nMinimum Android API: ").append(details.minSdk)
+                    append("\\nTarget Android API: ").append(details.targetSdk)
+                    append("\\nFirst installed: ").append(java.text.DateFormat.getDateTimeInstance().format(java.util.Date(details.firstInstallTime)))
+                    append("\\nLast updated: ").append(java.text.DateFormat.getDateTimeInstance().format(java.util.Date(details.lastUpdateTime)))
+                    append("\\nRequested permissions: ").append(details.requestedPermissions.size)
+                    details.requestedPermissions.take(10).forEach { append("\\n• ").append(it) }
+                    if (details.requestedPermissions.size > 10) append("\\n… and ").append(details.requestedPermissions.size - 10).append(" more")
+                }
+                runOnUiThread {
+                    AlertDialog.Builder(this).setTitle(details.label).setMessage(message)
+                        .setPositiveButton(android.R.string.ok, null).show()
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    Toast.makeText(this, error.message ?: "Could not read package information.", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
     }
 
     private fun pinShortcut(a: AppInfo) {
