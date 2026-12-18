@@ -9,10 +9,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: novaspace-first-apk-test
-  cancel-in-progress: true
-
 jobs:
   build-debug-apk:
     runs-on: ubuntu-latest
