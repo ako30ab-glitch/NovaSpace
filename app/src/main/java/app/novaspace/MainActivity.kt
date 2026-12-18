@@ -209,11 +209,28 @@ class MainActivity : AppCompatActivity() {
     private fun refresh() {
         io.execute {
             val pm = packageManager
-            val items = store.all().mapNotNull { p ->
-                try {
-                    val ai = pm.getApplicationInfo(p, 0)
-                    AppInfo(p, pm.getApplicationLabel(ai).toString(), pm.getApplicationIcon(ai))
-                } catch (e: PackageManager.NameNotFoundException) { store.remove(p); null }
+            val guestApps = runCatching {
+                if ((application as NovaApp).isBlackBoxReady) {
+                    top.niunaijun.blackbox.BlackBoxCore.get()
+                        .getInstalledApplications(0, 0)
+                        .associateBy { it.packageName }
+                } else emptyMap()
+            }.getOrDefault(emptyMap())
+
+            val items = store.all().mapNotNull { pkg ->
+                val hostInfo = runCatching { pm.getApplicationInfo(pkg, 0) }.getOrNull()
+                val guestInfo = guestApps[pkg]
+                val appInfo = hostInfo ?: guestInfo
+                if (appInfo == null) {
+                    store.remove(pkg)
+                    null
+                } else {
+                    val label = runCatching { pm.getApplicationLabel(appInfo).toString() }
+                        .getOrElse { pkg.substringAfterLast('.') }
+                    val icon = runCatching { pm.getApplicationIcon(appInfo) }
+                        .getOrElse { pm.defaultActivityIcon }
+                    AppInfo(pkg, label, icon)
+                }
             }
             runOnUiThread {
                 adapter.submit(items)
