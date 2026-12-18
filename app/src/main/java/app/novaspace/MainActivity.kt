@@ -1,9 +1,15 @@
 package app.novaspace
 
+import android.Manifest
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -14,6 +20,7 @@ import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
@@ -33,10 +40,15 @@ class MainActivity : AppCompatActivity() {
     private val io = Executors.newSingleThreadExecutor()
 
     private val pick = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { refresh() }
+    private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) Toast.makeText(this, "Nova Space notifications enabled.", Toast.LENGTH_SHORT).show()
+        else openOwnNotificationSettings()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+        createNotificationChannel()
         store = AppStore(this)
         engine = StubEngine(this)
         prefs = getSharedPreferences("ui", MODE_PRIVATE)
@@ -65,6 +77,50 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() { super.onResume(); refresh() }
     override fun onDestroy() { super.onDestroy(); io.shutdown() }
+
+    private fun createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(
+                NOTIFICATION_CHANNEL_ID,
+                "Nova Space notifications",
+                NotificationManager.IMPORTANCE_DEFAULT
+            ).apply { description = "Notifications from Nova Space" }
+            getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        }
+    }
+
+    private fun requestNotificationAccess() {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            openOwnNotificationSettings()
+        }
+    }
+
+    private fun openOwnNotificationSettings() {
+        val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+        } else {
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+        }
+        runCatching { startActivity(intent) }
+            .onFailure { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
+    }
+
+    private fun openGamePermissionSettings(a: AppInfo) {
+        AlertDialog.Builder(this)
+            .setTitle(a.label)
+            .setMessage(R.string.permission_settings_hint)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${a.pkg}"))
+                runCatching { startActivity(intent) }
+                    .onFailure { Toast.makeText(this, R.string.launch_failed, Toast.LENGTH_SHORT).show() }
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
 
     private fun applyMode(grid: Boolean) {
         adapter.grid = grid
@@ -102,10 +158,19 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showOptions(a: AppInfo) {
+        val options = arrayOf(
+            getString(R.string.shortcut),
+            getString(R.string.app_permissions),
+            getString(R.string.remove)
+        )
         AlertDialog.Builder(this)
             .setTitle(a.label)
-            .setItems(arrayOf(getString(R.string.shortcut), getString(R.string.remove))) { _, which ->
-                if (which == 0) pinShortcut(a) else confirmRemove(a)
+            .setItems(options) { _, which ->
+                when (which) {
+                    0 -> pinShortcut(a)
+                    1 -> openGamePermissionSettings(a)
+                    2 -> confirmRemove(a)
+                }
             }.show()
     }
 
@@ -127,12 +192,14 @@ class MainActivity : AppCompatActivity() {
             menu.add(0, 0, 0, if (grid) R.string.menu_list else R.string.menu_grid)
             menu.add(0, 1, 1, R.string.menu_clear)
             menu.add(0, 2, 2, R.string.menu_about)
+            menu.add(0, 3, 3, R.string.menu_notifications)
             setOnMenuItemClickListener {
                 when (it.itemId) {
                     0 -> { prefs.edit().putBoolean("grid", !grid).apply(); applyMode(!grid) }
                     1 -> { store.clear(); refresh() }
-                    else -> AlertDialog.Builder(this@MainActivity).setTitle(R.string.app_name)
+                    2 -> AlertDialog.Builder(this@MainActivity).setTitle(R.string.app_name)
                         .setMessage(R.string.about_text).setPositiveButton(android.R.string.ok, null).show()
+                    3 -> requestNotificationAccess()
                 }
                 true
             }
@@ -140,7 +207,10 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    companion object { const val EXTRA_PKG = "launch_pkg" }
+    companion object {
+        const val EXTRA_PKG = "launch_pkg"
+        private const val NOTIFICATION_CHANNEL_ID = "novaspace_general"
+    }
 }
 
 class ClonedAdapter(
