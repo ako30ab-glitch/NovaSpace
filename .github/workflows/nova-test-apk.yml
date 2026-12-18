@@ -23,8 +23,12 @@ jobs:
           cat .build/part-*.b64 > /tmp/novaspace-overlay.b64
           base64 --decode /tmp/novaspace-overlay.b64 > /tmp/novaspace-overlay.tar.gz
           echo "434da76d65e0f861277d0092eaa28eae378693ee6265c43f8a45978318c1c2fa  /tmp/novaspace-overlay.tar.gz" | sha256sum --check
-          tar -xzf /tmp/novaspace-overlay.tar.gz -C .
-          rm -rf .build
+          mkdir -p /tmp/novaspace-overlay
+          tar -xzf /tmp/novaspace-overlay.tar.gz -C /tmp/novaspace-overlay
+          # Keep newer branch commits (including APK manager updates); add only
+          # source files that are not already present in the checked-out branch.
+          cp -an /tmp/novaspace-overlay/. .
+          rm -rf /tmp/novaspace-overlay .build
           rm -f app/src/main/jniLibs/arm64-v8a/libvanta_string_vault.so
           rmdir app/src/main/jniLibs/arm64-v8a app/src/main/jniLibs 2>/dev/null || true
           test -f app/src/main/java/app/novaspace/EngineProvider.kt
