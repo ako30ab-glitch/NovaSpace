@@ -46,6 +46,19 @@ class MainActivity : AppCompatActivity() {
             showAddedAppPermissionPrompt(selectedPkg)
         }
     }
+    private val choosePublicFolder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            try {
+                val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                contentResolver.takePersistableUriPermission(uri, flags)
+                store.storage.setPublicStorageTree(uri)
+                Toast.makeText(this, "Public NovaSpace folder connected. Tap Add Game again.", Toast.LENGTH_LONG).show()
+            } catch (error: Exception) {
+                Toast.makeText(this, "Cannot use selected folder: ${error.message}", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
     private var pendingInstallUri: Uri? = null
     private var awaitingInstallPermission = false
     private val chooseApk = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -76,7 +89,18 @@ class MainActivity : AppCompatActivity() {
         rv.adapter = adapter
         applyMode(prefs.getBoolean("grid", false))
 
-        findViewById<View>(R.id.btnAdd).setOnClickListener { pick.launch(Intent(this, PickAppActivity::class.java)) }
+        findViewById<View>(R.id.btnAdd).setOnClickListener {
+            if (store.storage.hasPublicStorage()) {
+                pick.launch(Intent(this, PickAppActivity::class.java))
+            } else {
+                AlertDialog.Builder(this)
+                    .setTitle("Choose public storage")
+                    .setMessage("Select or create a folder named NovaSpace in public Documents. NovaSpace will create files/Storage/0 inside it.")
+                    .setPositiveButton("Choose folder") { _, _ -> choosePublicFolder.launch(null) }
+                    .setNegativeButton(R.string.cancel, null)
+                    .show()
+            }
+        }
         findViewById<View>(R.id.btnMenu).setOnClickListener { showMenu(it) }
         handleIntent(intent)
     }
@@ -321,6 +345,7 @@ class MainActivity : AppCompatActivity() {
             menu.add(0, 2, 2, R.string.menu_about)
             menu.add(0, 3, 3, R.string.menu_notifications)
             menu.add(0, 4, 4, R.string.menu_install_apk)
+            menu.add(0, 5, 5, "Choose public storage folder")
             setOnMenuItemClickListener {
                 when (it.itemId) {
                     0 -> { prefs.edit().putBoolean("grid", !grid).apply(); applyMode(!grid) }
@@ -329,6 +354,7 @@ class MainActivity : AppCompatActivity() {
                         .setMessage(R.string.about_text).setPositiveButton(android.R.string.ok, null).show()
                     3 -> requestNotificationAccess()
                     4 -> chooseApk.launch(arrayOf("application/vnd.android.package-archive", "application/octet-stream"))
+                    5 -> choosePublicFolder.launch(store.storage.publicStorageUri())
                 }
                 true
             }
