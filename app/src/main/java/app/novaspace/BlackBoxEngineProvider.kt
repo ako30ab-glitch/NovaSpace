@@ -13,6 +13,33 @@ class BlackBoxEngineProvider(context: Context) : EngineProvider {
 
     override val badge: Int = R.string.badge_virtual_engine
 
+    override fun installApk(apkUri: android.net.Uri, packageName: String): Boolean {
+        if (!app.isBlackBoxReady) {
+            app.recordDiagnostic("ENGINE_NOT_READY", "Cannot install guest APK; package=$packageName")
+            return false
+        }
+        if (packageName == app.packageName) {
+            app.recordDiagnostic("GUEST_INSTALL_REJECTED", "Refusing to install NovaSpace inside itself")
+            return false
+        }
+        return runCatching {
+            isolatedStorage.ensureGame(packageName, USER_ID)
+            val result = BlackBoxCore.get().installPackageAsUser(apkUri, USER_ID)
+            if (!result.success) {
+                app.recordDiagnostic(
+                    "GUEST_INSTALL_FAILED",
+                    "package=$packageName message=${result.msg ?: "unknown install error"}"
+                )
+                false
+            } else {
+                true
+            }
+        }.getOrElse { error ->
+            app.recordDiagnostic("GUEST_INSTALL_ERROR", "package=$packageName", error)
+            false
+        }
+    }
+
     override fun launch(pkg: String): Boolean {
         if (!app.isBlackBoxReady) {
             app.recordDiagnostic("ENGINE_NOT_READY", "BlackBox initialization is not ready; package=$pkg")
